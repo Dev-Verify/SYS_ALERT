@@ -26,31 +26,6 @@
     </div>
   </div>
 </section>
-
-<section id="user" class="hide">
-  <div class="sheet">
-    <h1>PURCHASE REQUEST</h1>
-    <div class="grid">
-      <div><label>Entity name</label><input id="entity" value="DAR"></div>
-      <div><label>Fund cluster</label><input id="fund" value="SPLIT Fund"></div>
-      <div><label>Office/Section</label><input id="office" value="LTID"></div>
-      <div><label>PR No.</label><input id="prno"></div>
-      <div><label>Responsibility center code</label><input id="rcc" value="04-001-05-00057-2018"></div>
-      <div><label>Date</label><input id="date" type="date"></div>
-    </div>
-    <div class="tw"><table>
-      <thead><tr><th style="width:90px">Stock/ Property No.</th><th style="width:70px">Unit</th><th>Item description</th><th style="width:90px">Quantity</th><th style="width:110px">Unit cost</th><th style="width:130px">Total cost</th></tr></thead>
-      <tbody id="items"></tbody>
-    </table></div>
-    <div class="row">
-      <button class="btn alt" id="addrow">Add item row</button>
-      <span class="grand">Grand total: <span id="grand">0.00</span></span>
-    </div>
-    <p class="msg" id="umsg" role="alert"></p>
-    <button class="btn" id="submit">Submit to admin</button>
-  </div>
-  <div class="sheet"><h2>My requests</h2><div class="tw"><table class="list"><thead><tr><th>PR No.</th><th>Date</th><th>Total</th><th>Status</th><th>Admin note</th></tr></thead><tbody id="mine"></tbody></table></div></div>
-</section>
 </main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -59,6 +34,7 @@
 <script>
 $("login").onclick=()=>{say("");auth.signInWithEmailAndPassword($("em").value.trim(),$("pw").value).catch(plain)};
 $("signup").onclick=async()=>{
+  let done; window.signupWait=new Promise(r=>done=r);
   try{
     const c=await auth.createUserWithEmailAndPassword($("em").value,$("pw").value);
     await db.doc("users/"+c.user.uid).set({email:c.user.email,role:"user"});
