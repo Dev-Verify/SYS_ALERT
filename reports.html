@@ -11,9 +11,26 @@
 .checks legend{font-weight:bold;margin-bottom:6px}
 .checks label{display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer}
 .checks input{width:auto;margin:0}
-#q{width:100%;box-sizing:border-box}
+.sheet.noprint{width:100%;max-width:none;box-sizing:border-box}
+#q{display:block;width:100%;max-width:none;box-sizing:border-box}
 #detail td{vertical-align:top}
 #detail td.desc{min-width:220px;white-space:normal;overflow-wrap:anywhere}
+#view{position:fixed;inset:0;z-index:1000;overflow:auto;background:rgba(0,0,0,.55);padding:16px}
+#view[hidden]{display:none}
+#view .bar{max-width:210mm;margin:0 auto 10px;display:flex;justify-content:flex-end;gap:8px}
+#paper{max-width:210mm;margin:0 auto;background:#fff;color:#000;padding:14mm;box-sizing:border-box;font:13px/1.4 Arial,sans-serif;overflow-x:auto}
+#paper h2{text-align:center;margin:0 0 14px;color:#000;font-size:18px}
+#paper table{width:100%;border-collapse:collapse;color:#000}
+#paper th,#paper td{border:1px solid #000;padding:5px 7px;text-align:left;vertical-align:top;background:#fff;color:#000;overflow-wrap:anywhere}
+#paper .n{text-align:right}
+#paper .sign td{height:70px;width:50%}
+@media print{
+  .noprint{display:none!important}
+  body.viewing>*:not(#view){display:none!important}
+  body.viewing{background:#fff}
+  body.viewing #view{position:static;padding:0;background:none;overflow:visible}
+  body.viewing #paper{max-width:none;padding:0;overflow:visible}
+}
 </style>
 </head>
 <body>
@@ -54,9 +71,13 @@
 
   <div class="sheet"><h2>Requests in this report</h2>
     <p id="count" role="status"></p>
-    <div class="tw"><table class="list"><thead><tr><th>Request ID</th><th>Date submitted</th><th>Requested by</th><th>Office</th><th>Type</th><th>Description</th><th class="n">Amount</th><th>Status</th></tr></thead><tbody id="detail"></tbody></table></div>
+    <div class="tw"><table class="list"><thead><tr><th>Request ID</th><th>Date submitted</th><th>Requested by</th><th>Office</th><th>Type</th><th>Description</th><th class="n">Amount</th><th>Status</th><th class="noprint">View</th></tr></thead><tbody id="detail"></tbody></table></div>
   </div>
 </main>
+<div id="view" role="dialog" aria-modal="true" aria-label="Purchase request report" hidden>
+  <div class="bar noprint"><button type="button" class="btn" id="view-print">Print</button><button type="button" class="btn alt" id="view-close">Close</button></div>
+  <div id="paper"></div>
+</div>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -134,10 +155,48 @@ function render(){
   $("by-month").innerHTML=tbl(group(shown,r=>dateOf(r).slice(0,7)).sort((a,b)=>b[0].localeCompare(a[0])));
   $("detail").innerHTML=shown.length?shown.map(r=>{
     const k=statusOf(r), cls=LABELS[k]?k:"";
-    return `<tr><td>${esc(idOf(r))}</td><td>${esc(dateOf(r))}</td><td>${esc(nameOf(r))}</td><td>${esc(r.office||"")}</td><td>${esc(typeOf(r))}</td><td class="desc">${esc(descOf(r))}</td><td class="n">${fmt(amount(r))}</td><td><span class="tag ${cls}">${esc(LABELS[k]||r.status)}</span></td></tr>`;
-  }).join(""):`<tr><td colspan="8">No requests match. Clear the search or change the filters.</td></tr>`;
+    return `<tr><td>${esc(idOf(r))}</td><td>${esc(dateOf(r))}</td><td>${esc(nameOf(r))}</td><td>${esc(r.office||"")}</td><td>${esc(typeOf(r))}</td><td class="desc">${esc(descOf(r))}</td><td class="n">${fmt(amount(r))}</td><td><span class="tag ${cls}">${esc(LABELS[k]||r.status)}</span></td><td class="noprint"><button type="button" class="btn alt" data-view="${esc(r.id)}">View</button></td></tr>`;
+  }).join(""):`<tr><td colspan="9">No requests match. Clear the search or change the filters.</td></tr>`;
 }
 $("print").onclick=()=>window.print();
+
+function reportHTML(r){
+  const rows=itemsOf(r).map(i=>{
+    const q=Number(i.quantity)||0, c=Number(i.unitCost)||0;
+    return `<tr><td>${esc(i.unit||"")}</td><td>${esc(i.description||"")}</td><td class="n">${esc(i.quantity??"")}</td><td class="n">${fmt(c)}</td><td class="n">${fmt(q*c)}</td></tr>`;
+  }).join("")||`<tr><td colspan="5">No items listed.</td></tr>`;
+  const status=LABELS[statusOf(r)]||r.status;
+  return `<h2>PURCHASE REQUEST</h2>
+  <table>
+    <tr><td><b>Entity name:</b> ${esc(r.entity||"")}</td><td><b>Fund cluster:</b> ${esc(r.fundCluster||"")}</td></tr>
+    <tr><td><b>Office/Section:</b> ${esc(r.office||"")}</td><td><b>PR No.:</b> ${esc(idOf(r))}</td></tr>
+    <tr><td><b>Type:</b> ${esc(typeOf(r))}</td><td><b>Date:</b> ${esc(dateOf(r))}</td></tr>
+  </table>
+  <table>
+    <thead><tr><th>Unit</th><th>Item description</th><th class="n">Quantity</th><th class="n">Unit cost</th><th class="n">Total cost</th></tr></thead>
+    <tbody>${rows}<tr><td colspan="4" class="n"><b>Total</b></td><td class="n"><b>${fmt(amount(r))}</b></td></tr></tbody>
+  </table>
+  <table>
+    <tr><td><b>Purpose:</b> ${esc(r.purpose||r.description||"")}</td></tr>
+    <tr><td><b>Status:</b> ${esc(status)}${r.adminNote?`<br><b>Admin note:</b> ${esc(r.adminNote)}`:""}</td></tr>
+  </table>
+  <table class="sign">
+    <tr><td><b>Requested by:</b><br><br>${esc(nameOf(r))}</td><td><b>Approved by:</b></td></tr>
+  </table>`;
+}
+function closeView(){$("view").hidden=true;document.body.classList.remove("viewing");}
+$("detail").onclick=e=>{
+  const b=e.target.closest("[data-view]");
+  const r=b&&all.find(x=>x.id===b.dataset.view);
+  if(!r)return;
+  $("paper").innerHTML=reportHTML(r);
+  $("view").hidden=false;
+  document.body.classList.add("viewing");
+  $("view-print").focus();
+};
+$("view-close").onclick=closeView;
+$("view-print").onclick=()=>window.print();
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeView();});
 $("csv").onclick=()=>{
   const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
   const head=["Date submitted","Request ID","Type","Description","Entity","Fund cluster","Office","Requested by","Items","Total","Status","Admin note"];
