@@ -5,10 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin - Purchase Request System</title>
 <link rel="stylesheet" href="css/style.css?v=5">
+<style>
+  .layout{max-width:1280px;display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:20px;align-items:start}
+  .side{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow-y:auto}
+  .side input{width:80px}
+  .alert{border-left:4px solid var(--stamp);background:var(--soft);padding:8px 10px;margin-top:10px;font-size:13px}
+  .alert b{display:block;font-size:14px}
+  .alert progress{width:100%;height:8px;accent-color:var(--stamp)}
+  @media(max-width:1000px){.layout{grid-template-columns:minmax(0,1fr)}.side{order:-1;position:static;max-height:260px}}
+</style>
 </head>
 <body>
 <header><b>Purchase Request System</b><span id="who"></span></header>
-<main>
+<main class="layout">
+<div>
   <div class="sheet">
     <h2>Cost limit per fund cluster</h2>
     <div class="row" style="justify-content:flex-start">
@@ -18,7 +28,6 @@
       <button class="btn" id="savelimit">Save limit</button>
     </div>
     <p style="margin:8px 0 12px;font-size:13px">Approved requests use up their fund cluster's limit. A request that is more than what remains, or whose fund cluster has no limit, cannot be approved.</p>
-    <div id="warn" role="alert" style="color:var(--stamp);font-weight:bold;margin-bottom:10px"></div>
     <div class="tw"><table class="list" style="min-width:0"><thead><tr><th>Fund cluster</th><th class="n">Limit</th><th class="n">Approved</th><th class="n">Remaining</th></tr></thead><tbody id="budgets"></tbody></table></div>
   </div>
   <div class="sheet">
@@ -34,6 +43,16 @@
     <p class="msg" id="dlg-msg" role="alert"></p>
     <div class="row" style="justify-content:flex-end"><button type="button" class="btn alt" id="dlg-cancel">Cancel</button><button type="button" class="btn ok" id="dlg-ok" disabled>Approve</button></div>
   </dialog>
+</div>
+  <aside class="sheet side noprint" aria-labelledby="side-t">
+    <h2 id="side-t">Budget alerts</h2>
+    <label for="alertat">Alert when this % of a limit is used</label>
+    <div class="row" style="justify-content:flex-start;margin-top:0">
+      <input id="alertat" type="number" min="1" max="100" step="1" value="50">
+      <button class="btn alt" id="savealert">Save</button>
+    </div>
+    <div id="warn" role="status"></div>
+  </aside>
 </main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -68,28 +87,30 @@ function search(){
 }
 start("admin", ()=>{
   unsubs.push(db.doc("settings/limits").onSnapshot(s=>{
-    limits=(s.exists&&s.data().funds)||{};renderAll();
+    const d=(s.exists&&s.data())||{};
+    limits=d.funds||{};alertAt=Number(d.alertAt)||50;$("alertat").value=alertAt;renderAll();
   }));
   unsubs.push(db.collection("purchaseRequests").orderBy("createdAt","desc").onSnapshot(s=>{
     allDocs=s.docs.map(d=>({id:d.id,...d.data()}));renderAll();
   }));
 });
-const alerted=new Set();
-function checkHalf(names){
-  const high=Object.keys(limits).filter(k=>limits[k].max>0&&used(k)>=limits[k].max*0.5).sort();
-  const text=k=>`${names[k]}: ${Math.floor(used(k)/limits[k].max*100)}% of the limit used, ${fmt(left(k))} remaining`;
-  $("warn").innerHTML=high.map(k=>"⚠ "+esc(text(k))).join("<br>");
-  const fresh=high.filter(k=>!alerted.has(k));
-  alerted.forEach(k=>{if(!high.includes(k))alerted.delete(k)});
-  fresh.forEach(k=>alerted.add(k));
-  if(fresh.length)setTimeout(()=>alert("Warning: at least 50% of the limit is used\n\n"+fresh.map(text).join("\n")),100);
+let alertAt=50;
+$("savealert").onclick=()=>{
+  const n=+$("alertat").value;
+  if(!(n>=1&&n<=100)){alert("Enter a percentage from 1 to 100.");return}
+  db.doc("settings/limits").set({alertAt:n},{merge:true}).catch(e=>alert(e.message));
+};
+function renderAlerts(names){
+  const pct=k=>used(k)/limits[k].max*100;
+  const high=Object.keys(limits).filter(k=>limits[k].max>0&&used(k)*100>=limits[k].max*alertAt).sort((a,b)=>pct(b)-pct(a));
+  $("warn").innerHTML=high.length?high.map(k=>`<div class="alert"><b>⚠ ${esc(names[k])}</b>${Math.floor(pct(k))}% used<progress max="100" value="${Math.min(pct(k),100)}"></progress>${fmt(left(k))} remaining</div>`).join(""):`<p style="font-size:13px">No fund has reached ${alertAt}%.</p>`;
 }
 function renderBudgets(){
   const names={};
   allDocs.forEach(r=>{if(key(r.fundCluster))names[key(r.fundCluster)]=r.fundCluster.trim()});
   Object.entries(limits).forEach(([k,l])=>names[k]=l.name);
   const keys=Object.keys(names).sort();
-  checkHalf(names);
+  renderAlerts(names);
   $("funds").innerHTML=keys.map(k=>`<option value="${esc(names[k])}"></option>`).join("");
   $("budgets").innerHTML=keys.length?keys.map(k=>{
     const rem=left(k);
