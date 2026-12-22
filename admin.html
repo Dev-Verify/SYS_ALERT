@@ -18,6 +18,7 @@
       <button class="btn" id="savelimit">Save limit</button>
     </div>
     <p style="margin:8px 0 12px;font-size:13px">Approved requests use up their fund cluster's limit. A request that is more than what remains, or whose fund cluster has no limit, cannot be approved.</p>
+    <div id="warn" role="alert" style="color:var(--stamp);font-weight:bold;margin-bottom:10px"></div>
     <div class="tw"><table class="list" style="min-width:0"><thead><tr><th>Fund cluster</th><th class="n">Limit</th><th class="n">Approved</th><th class="n">Remaining</th></tr></thead><tbody id="budgets"></tbody></table></div>
   </div>
   <div class="sheet">
@@ -64,11 +65,22 @@ start("admin", ()=>{
     allDocs=s.docs.map(d=>({id:d.id,...d.data()}));renderAll();
   }));
 });
+const alerted=new Set();
+function checkHalf(names){
+  const high=Object.keys(limits).filter(k=>limits[k].max>0&&used(k)>=limits[k].max*0.5).sort();
+  const text=k=>`${names[k]}: ${Math.floor(used(k)/limits[k].max*100)}% of the limit used, ${fmt(left(k))} remaining`;
+  $("warn").innerHTML=high.map(k=>"⚠ "+esc(text(k))).join("<br>");
+  const fresh=high.filter(k=>!alerted.has(k));
+  alerted.forEach(k=>{if(!high.includes(k))alerted.delete(k)});
+  fresh.forEach(k=>alerted.add(k));
+  if(fresh.length)setTimeout(()=>alert("Warning: at least 50% of the limit is used\n\n"+fresh.map(text).join("\n")),100);
+}
 function renderBudgets(){
   const names={};
   allDocs.forEach(r=>{if(key(r.fundCluster))names[key(r.fundCluster)]=r.fundCluster.trim()});
   Object.entries(limits).forEach(([k,l])=>names[k]=l.name);
   const keys=Object.keys(names).sort();
+  checkHalf(names);
   $("funds").innerHTML=keys.map(k=>`<option value="${esc(names[k])}"></option>`).join("");
   $("budgets").innerHTML=keys.length?keys.map(k=>{
     const rem=left(k);
