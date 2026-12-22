@@ -43,10 +43,18 @@
     <p class="msg" id="dlg-msg" role="alert"></p>
     <div class="row" style="justify-content:flex-end"><button type="button" class="btn alt" id="dlg-cancel">Cancel</button><button type="button" class="btn ok" id="dlg-ok" disabled>Approve</button></div>
   </dialog>
+  <dialog id="rej" aria-labelledby="rej-t" style="border:1px solid var(--rule);background:var(--paper);color:var(--ink);padding:22px;width:calc(100% - 24px);max-width:420px;font:inherit">
+    <h2 id="rej-t">Reject request</h2>
+    <p id="rej-info" style="margin-top:0"></p>
+    <label for="rej-why">Reason (shown to requester)</label>
+    <select id="rej-why"><option value="">Select a reason</option><option>Over budget</option><option>No budget</option><option>Others</option></select>
+    <input id="rej-other" class="hide" placeholder="Type the reason" aria-label="Other reason" style="margin-top:8px">
+    <p class="msg" id="rej-msg" role="alert"></p>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn alt" id="rej-cancel">Cancel</button><button type="button" class="btn no" id="rej-ok" disabled>Reject</button></div>
+  </dialog>
 </div>
   <aside class="sheet side noprint" aria-labelledby="side-t">
     <h2 id="side-t">Budget alerts</h2>
-    <label for="alertat">Alert when this % of a limit is used</label>
     <div class="row" style="justify-content:flex-start;margin-top:0">
       <input id="alertat" type="number" min="1" max="100" step="1" value="50">
       <button class="btn alt" id="savealert">Save</button>
@@ -131,6 +139,24 @@ $("dlg-ok").onclick=()=>{
   db.doc("purchaseRequests/"+target.id).update({status:"approved",adminNote:"",uacsCode:p[0],uacsName:p[1],reviewedBy:me.username||uname(me.email)})
     .then(()=>$("dlg").close()).catch(e=>{$("dlg-msg").textContent=e.message;$("dlg-ok").disabled=false});
 };
+let rejectId=null;
+const reason=()=>$("rej-why").value==="Others"?$("rej-other").value.trim():$("rej-why").value;
+function checkReason(){
+  $("rej-other").classList.toggle("hide",$("rej-why").value!=="Others");
+  $("rej-ok").disabled=!reason();
+}
+$("rej-why").onchange=$("rej-other").oninput=checkReason;
+function openReject(r){
+  rejectId=r.id; $("rej-why").value=""; $("rej-other").value=""; $("rej-msg").textContent=""; checkReason();
+  $("rej-info").innerHTML=`<b>${esc(r.prNo)}</b> &middot; Total: <b>${fmt(r.total)}</b>`;
+  $("rej").showModal();
+}
+$("rej-cancel").onclick=()=>$("rej").close();
+$("rej-ok").onclick=()=>{
+  $("rej-ok").disabled=true;
+  db.doc("purchaseRequests/"+rejectId).update({status:"rejected",adminNote:reason(),reviewedBy:me.username||uname(me.email)})
+    .then(()=>$("rej").close()).catch(e=>{$("rej-msg").textContent=e.message;$("rej-ok").disabled=false});
+};
 function renderAll(){
   renderBudgets();
   const f=$("filter").value,list=allDocs.filter(r=>f==="all"||r.status===f);
@@ -145,9 +171,8 @@ function renderAll(){
   $("all").insertAdjacentHTML("beforeend",`<tr id="nomatch" hidden><td colspan="7">No requests match your search.</td></tr>`);
   search();
   $("all").querySelectorAll("button[data-a]").forEach(b=>b.onclick=()=>{
-    if(b.dataset.a==="approved")return openApprove(allDocs.find(x=>x.id===b.dataset.id));
-    const note=b.dataset.a==="rejected"?(prompt("Reason for rejecting (shown to requester):")||""):"";
-    db.doc("purchaseRequests/"+b.dataset.id).update({status:b.dataset.a,adminNote:note,reviewedBy:me.username||uname(me.email)}).catch(e=>alert(e.message));
+    const r=allDocs.find(x=>x.id===b.dataset.id);
+    b.dataset.a==="approved"?openApprove(r):openReject(r);
   });
 }
 </script>
