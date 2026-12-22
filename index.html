@@ -3,44 +3,19 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Purchase Request System</title>
+<title>Sign in - Purchase Request System</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <header><b>Purchase Request System</b><span id="who"></span></header>
 <main>
-<section id="auth" class="sheet auth hide">
+<section class="sheet auth">
   <h2>Sign in</h2>
   <label for="em">Email</label><input id="em" type="email" autocomplete="username">
   <label for="pw" style="margin-top:8px">Password</label><input id="pw" type="password" autocomplete="current-password">
   <p class="msg" id="amsg" role="alert"></p>
   <button class="btn" id="login">Sign in</button>
   <button class="btn alt" id="signup">Create account</button>
-</section>
-
-<section id="user" class="hide">
-  <div class="sheet">
-    <h1>PURCHASE REQUEST</h1>
-    <div class="grid">
-      <div><label>Entity name</label><input id="entity" value="DAR"></div>
-      <div><label>Fund cluster</label><input id="fund" value="SPLIT Fund"></div>
-      <div><label>Office/Section</label><input id="office" value="LTID"></div>
-      <div><label>PR No.</label><input id="prno"></div>
-      <div><label>Responsibility center code</label><input id="rcc" value="04-001-05-00057-2018"></div>
-      <div><label>Date</label><input id="date" type="date"></div>
-    </div>
-    <div class="tw"><table>
-      <thead><tr><th style="width:90px">Stock/ Property No.</th><th style="width:70px">Unit</th><th>Item description</th><th style="width:90px">Quantity</th><th style="width:110px">Unit cost</th><th style="width:130px">Total cost</th></tr></thead>
-      <tbody id="items"></tbody>
-    </table></div>
-    <div class="row">
-      <button class="btn alt" id="addrow">Add item row</button>
-      <span class="grand">Grand total: <span id="grand">0.00</span></span>
-    </div>
-    <p class="msg" id="umsg" role="alert"></p>
-    <button class="btn" id="submit">Submit to admin</button>
-  </div>
-  <div class="sheet"><h2>My requests</h2><div class="tw"><table class="list"><thead><tr><th>PR No.</th><th>Date</th><th>Total</th><th>Status</th><th>Admin note</th></tr></thead><tbody id="mine"></tbody></table></div></div>
 </section>
 </main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -50,52 +25,14 @@
 <script>
 $("login").onclick=()=>auth.signInWithEmailAndPassword($("em").value,$("pw").value).catch(e=>$("amsg").textContent=e.message);
 $("signup").onclick=async()=>{
+  let done; window.signupWait=new Promise(r=>done=r);
   try{
     const c=await auth.createUserWithEmailAndPassword($("em").value,$("pw").value);
     await db.doc("users/"+c.user.uid).set({email:c.user.email,role:"user"});
   }catch(e){$("amsg").textContent=e.message}
+  finally{done()}
 };
-function addRow(){
-  const tr=document.createElement("tr");
-  tr.innerHTML=`<td><input class="sn"></td><td><input class="un" value="PAX"></td><td><input class="ds"></td><td><input class="qt" type="number" min="0" step="any"></td><td><input class="uc" type="number" min="0" step="0.01"></td><td class="t">0.00</td>`;
-  tr.oninput=calc; $("items").appendChild(tr);
-}
-function rows(){
-  return [...$("items").children].map(tr=>{
-    const q=+tr.querySelector(".qt").value||0,c=+tr.querySelector(".uc").value||0;
-    return{stockNo:tr.querySelector(".sn").value.trim(),unit:tr.querySelector(".un").value.trim(),
-      description:tr.querySelector(".ds").value.trim(),quantity:q,unitCost:c,total:Math.round(q*c*100)/100};
-  });
-}
-function calc(){
-  let g=0;const r=rows();[...$("items").children].forEach((tr,i)=>{tr.querySelector(".t").textContent=fmt(r[i].total);g+=r[i].total});
-  $("grand").textContent=fmt(g);
-}
-$("addrow").onclick=addRow;
-$("submit").onclick=async()=>{
-  const items=rows().filter(r=>r.description&&r.quantity>0);
-  if(!$("prno").value.trim()||!items.length){$("umsg").textContent="Enter a PR number and at least one item with a quantity.";return}
-  $("umsg").textContent="";
-  const total=items.reduce((a,r)=>a+r.total,0);
-  try{
-    await db.collection("purchaseRequests").add({
-      entity:$("entity").value,fundCluster:$("fund").value,office:$("office").value,prNo:$("prno").value.trim(),
-      rcc:$("rcc").value,date:$("date").value,items,total,status:"pending",adminNote:"",
-      requesterId:me.uid,requesterEmail:me.email,createdAt:firebase.firestore.FieldValue.serverTimestamp()
-    });
-    $("prno").value="";$("items").innerHTML="";addRow();calc();$("umsg").style.color="var(--ok)";$("umsg").textContent="Submitted. The admin can now see this request.";
-    setTimeout(()=>{$("umsg").style.color="";$("umsg").textContent=""},4000);
-  }catch(e){$("umsg").textContent=e.message}
-};
-start("home", u=>{
-  $("auth").classList.toggle("hide",!!u);$("user").classList.toggle("hide",!u);
-  if(!u)return;
-  $("date").value=new Date().toISOString().slice(0,10);$("items").innerHTML="";addRow();calc();
-  unsubs.push(db.collection("purchaseRequests").where("requesterId","==",u.uid).onSnapshot(s=>{
-    const d=s.docs.map(x=>x.data()).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
-    $("mine").innerHTML=d.length?d.map(r=>`<tr><td>${esc(r.prNo)}</td><td>${esc(r.date)}</td><td>${fmt(r.total)}</td><td><span class="tag ${r.status}">${r.status}</span></td><td>${esc(r.adminNote)}</td></tr>`).join(""):`<tr><td colspan="5">No requests yet. Fill in the form above and submit.</td></tr>`;
-  },e=>$("mine").innerHTML=`<tr><td colspan="5">${esc(e.message)}</td></tr>`));
-});
+start("login", ()=>{});
 </script>
 </body>
 </html>

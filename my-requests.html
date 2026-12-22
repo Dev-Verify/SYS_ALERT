@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Requests - Purchase Request System</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header><b>Purchase Request System</b><span id="who"></span></header>
+<main>
+  <div class="sheet"><h2>My requests</h2>
+    <div class="tw"><table class="list"><thead><tr><th>PR No.</th><th>Date</th><th>Items</th><th class="n">Total</th><th>Status</th><th>Admin note</th></tr></thead><tbody id="mine"></tbody></table></div>
+  </div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="js/common.js"></script>
+<script>
+start("mine", u=>{
+  unsubs.push(db.collection("purchaseRequests").where("requesterId","==",u.uid).onSnapshot(s=>{
+    const d=s.docs.map(x=>x.data()).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
+    $("mine").innerHTML=d.length?d.map(r=>`<tr><td>${esc(r.prNo)}</td><td>${esc(r.date)}</td><td>${r.items.map(i=>`${esc(i.description)} (${i.quantity} ${esc(i.unit)})`).join("<br>")}</td><td class="n">${fmt(r.total)}</td><td><span class="tag ${r.status}">${r.status}</span></td><td>${esc(r.adminNote)}</td></tr>`).join(""):`<tr><td colspan="6">No requests yet. Open <a href="request.html">New Request</a> to submit one.</td></tr>`;
+  },e=>$("mine").innerHTML=`<tr><td colspan="6">${esc(e.message)}</td></tr>`));
+});
+</script>
+</body>
+</html>
