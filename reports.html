@@ -44,7 +44,7 @@
     <h2>Filters</h2>
     <div><label for="q">Search</label><input id="q" type="search" placeholder="Control No., requester, description, item, office or amount" autocomplete="off"></div>
     <div class="grid">
-      <div><label for="ty">Purchase request type</label><select id="ty"><option value="all">All Types</option></select></div>
+      <div><label for="ty">Type (UACS group)</label><select id="ty"><option value="all">All Types</option></select></div>
       <div><label for="of">Office/Section</label><select id="of"><option value="all">All</option></select></div>
       <div><label for="from">From date</label><input id="from" type="date"></div>
       <div><label for="to">To date</label><input id="to" type="date"></div>
@@ -90,14 +90,15 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="js/common.js?v=5"></script>
+<script src="js/uacs-data.js?v=6"></script>
 <script>
 let all=[], shown=[];
-const TYPES=["Travel","Supplies","Equipment"]; // edit to match your categories
+const GROUP=Object.fromEntries(UACS_DATA.map(([code,,group])=>[code,group])); // UACS code -> group
 const LABELS={approved:"Approved",rejected:"Rejected",pending:"Under Review"};
 
 const idOf=r=>r.prNo||r.id;
 const nameOf=r=>r.requesterName||r.requestedBy||uname(r.requesterEmail)||"";
-const typeOf=r=>String(r.type||r.requestType||r.category||"").trim()||"Unspecified";
+const typeOf=r=>String(r.type||r.requestType||r.category||GROUP[r.uacsCode]||"").trim()||"Unspecified";
 const itemsOf=r=>Array.isArray(r.items)?r.items:[];
 const descOf=r=>[r.purpose||r.description,itemsOf(r).map(i=>i.description).filter(Boolean).join(", ")].filter(Boolean).join(": ");
 const amount=r=>Number(r.total)||0;
@@ -136,7 +137,7 @@ start("reports", ()=>{
     const time=r=>r.createdAt&&r.createdAt.toMillis?r.createdAt.toMillis():(Date.parse(r.date)||0);
     all=s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:"estimate"})})).sort((a,b)=>time(b)-time(a));
     fill("of",[...new Set(all.map(r=>r.office).filter(Boolean))].sort(),"All");
-    fill("ty",[...new Set([...TYPES,...all.map(typeOf)])],"All Types");
+    fill("ty",[...new Set(all.map(typeOf))].sort((a,b)=>(a==="Unspecified")-(b==="Unspecified")||a.localeCompare(b)),"All Types");
     render();
   }));
 });
