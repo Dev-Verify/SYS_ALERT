@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>New Request - Purchase Request System</title>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body>
 <header><b>Purchase Request System</b><span id="who"></span></header>
@@ -34,7 +34,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="js/common.js"></script>
+<script src="js/common.js?v=4"></script>
 <script>
 function addRow(){
   const tr=document.createElement("tr");
@@ -62,7 +62,7 @@ $("submit").onclick=async()=>{
     await db.collection("purchaseRequests").add({
       entity:$("entity").value,fundCluster:$("fund").value,office:$("office").value,prNo:$("prno").value.trim(),
       rcc:$("rcc").value,date:$("date").value,items,total,status:"pending",adminNote:"",
-      requesterId:me.uid,requesterEmail:me.email,createdAt:firebase.firestore.FieldValue.serverTimestamp()
+      requesterId:me.uid,requesterEmail:me.email,requesterName:me.username||uname(me.email),createdAt:firebase.firestore.FieldValue.serverTimestamp()
     });
     $("prno").value="";$("items").innerHTML="";addRow();calc();
     $("umsg").style.color="var(--ok)";$("umsg").innerHTML='Submitted. The admin can now see this request. <a href="my-requests.html">View My Requests</a>';
