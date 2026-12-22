@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Account - Purchase Request System</title>
+<link rel="stylesheet" href="css/style.css?v=5">
+</head>
+<body>
+<header><b>Purchase Request System</b><span id="who"></span></header>
+<main>
+  <div class="sheet auth" style="margin-top:20px">
+    <h2>Change password</h2>
+    <p id="must" class="msg hide" style="min-height:0">You are using a temporary password. Please choose a new one to continue.</p>
+    <label for="cur">Current password</label><input id="cur" type="password" autocomplete="current-password">
+    <label for="nw" style="margin-top:8px">New password (at least 6 characters)</label><input id="nw" type="password" autocomplete="new-password">
+    <label for="nw2" style="margin-top:8px">Confirm new password</label><input id="nw2" type="password" autocomplete="new-password">
+    <p class="msg" id="amsg" role="alert"></p>
+    <button class="btn" id="save">Save new password</button>
+  </div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="js/common.js?v=5"></script>
+<script>
+start("account", () => { $("must").classList.toggle("hide", !me.mustChange); });
+$("save").onclick = async () => {
+  const m = $("amsg"), cur = $("cur").value, nw = $("nw").value;
+  m.style.color = ""; m.textContent = "";
+  if(nw.length < 6) return m.textContent = "The new password must be at least 6 characters.";
+  if(nw !== $("nw2").value) return m.textContent = "The new passwords do not match.";
+  if(nw === cur) return m.textContent = "Choose a password different from the current one.";
+  try{
+    const user = auth.currentUser;
+    await user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(user.email, cur));
+    await user.updatePassword(nw);
+    if(me.mustChange){ await db.doc("users/"+me.uid).update({mustChange:false}); me.mustChange = false; $("must").classList.add("hide"); }
+    ["cur","nw","nw2"].forEach(i => $(i).value = "");
+    m.style.color = "var(--ok)"; m.textContent = "Password changed.";
+  }catch(e){
+    m.textContent = e.code === "auth/invalid-credential" || e.code === "auth/wrong-password" ? "The current password is wrong." : e.message;
+  }
+};
+</script>
+</body>
+</html>
