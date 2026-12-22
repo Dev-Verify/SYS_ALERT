@@ -1,0 +1,36 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAdmin() {
+      return request.auth != null &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // Users can create their own profile, but only as a normal "user".
+    // Make someone an admin by editing role to "admin" in the Firebase console.
+    match /users/{uid} {
+      allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      allow create: if request.auth.uid == uid && request.resource.data.role == 'user';
+    }
+
+    // Only the admin sets the limit; everyone signed in can read it.
+    match /settings/limits {
+      allow read: if request.auth != null;
+      allow write: if isAdmin();
+    }
+
+    match /purchaseRequests/{id} {
+      // Requesters see only their own; admin sees all.
+      allow read: if request.auth != null &&
+        (resource.data.requesterId == request.auth.uid || isAdmin());
+      // Requesters can only create pending requests under their own ID.
+      allow create: if request.auth != null
+        && request.resource.data.requesterId == request.auth.uid
+        && request.resource.data.status == 'pending';
+      // Only the admin can approve/reject.
+      allow update: if isAdmin();
+      allow delete: if false;
+    }
+  }
+}
