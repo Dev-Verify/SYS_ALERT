@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recovery - Purchase Request System</title>
+<link rel="stylesheet" href="css/style.css?v=5">
+</head>
+<body>
+<header><b>Purchase Request System</b><span id="who"></span></header>
+<main>
+  <div class="sheet">
+    <h2>Account recovery requests</h2>
+    <p style="margin-top:0;font-size:13px">Confirm the person's identity first (in person, by phone, etc.). Approving creates a fresh login for the same username with the temporary password you set, and keeps their purchase requests. They must change the password the first time they sign in. Admin accounts cannot be recovered here.</p>
+    <select id="flt" style="max-width:200px;margin-bottom:10px" aria-label="Filter"><option value="open">Open</option><option value="done">Done</option><option value="dismissed">Dismissed</option><option value="all">All</option></select>
+    <p class="msg" id="rmsg" role="alert"></p>
+    <div class="tw"><table class="list"><thead><tr><th>Username</th><th>Name / office</th><th>Requested</th><th>Status</th><th>Action</th></tr></thead><tbody id="rows"></tbody></table></div>
+  </div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="js/common.js?v=5"></script>
+<script>
+let docs = [];
+$("flt").onchange = render;
+start("recovery", () => {
+  unsubs.push(db.collection("recoveryRequests").orderBy("createdAt","desc").onSnapshot(s => {
+    docs = s.docs.map(d => ({id:d.id, ...d.data()})); render();
+  }, e => $("rows").innerHTML = `<tr><td colspan="5">${esc(e.message)}</td></tr>`));
+});
+function render(){
+  const f = $("flt").value, list = docs.filter(r => f === "all" || r.status === f);
+  $("rows").innerHTML = list.length ? list.map(r => `<tr><td>${esc(r.username)}</td><td>${esc(r.note)}</td>
+    <td>${r.createdAt ? esc(r.createdAt.toDate().toLocaleString()) : ""}</td><td><span class="tag ${r.status==="done"?"approved":r.status==="open"?"pending":"rejected"}">${esc(r.status)}</span></td>
+    <td>${r.status==="open" ? `<button class="btn ok" data-a="approve" data-id="${r.id}">Approve</button> <button class="btn no" data-a="dismiss" data-id="${r.id}">Dismiss</button>` : esc(r.handledBy||"")}</td></tr>`).join("")
+    : `<tr><td colspan="5">No requests here.</td></tr>`;
+  $("rows").querySelectorAll("button[data-a]").forEach(b => b.onclick = () => {
+    const r = docs.find(x => x.id === b.dataset.id);
+    b.dataset.a === "approve" ? approve(r) : dismiss(r);
+  });
+}
+const who = () => me.username || uname(me.email);
+function dismiss(r){
+  db.doc("recoveryRequests/"+r.id).update({status:"dismissed", handledBy:who()}).catch(e => $("rmsg").textContent = e.message);
+}
+async function approve(r){
+  const temp = prompt(`Set a temporary password for "${r.username}" (at least 6 characters).\nGive it to them only after confirming who they are:`);
+  if(!temp) return;
+  if(temp.length < 6){ $("rmsg").textContent = "The temporary password needs at least 6 characters."; return; }
+  const u = r.username, m = $("rmsg"); let app2;
+  m.style.color = ""; m.textContent = "Working...";
+  try{
+    let oldUid = null;
+    const nm = await db.doc("usernames/"+u).get();
+    if(nm.exists) oldUid = nm.data().uid;
+    else{
+      let q = await db.collection("users").where("username","==",u).limit(1).get();
+      if(q.empty) q = await db.collection("users").where("email","==",toEmail(u)).limit(1).get();
+      if(!q.empty) oldUid = q.docs[0].id;
+    }
+    if(!oldUid) throw new Error("No account was found with the username \"" + u + "\".");
+    if(((await db.doc("users/"+oldUid).get()).data()||{}).role === "admin") throw new Error("Admin accounts must be reset in the Firebase console.");
+    // a second Firebase app, so you stay signed in as admin while the new login is created
+    app2 = firebase.initializeApp(FIREBASE_CONFIG, "rec" + Date.now());
+    const email = u + "." + Math.random().toString(36).slice(2,8) + USER_DOMAIN;
+    const c = await app2.auth().createUserWithEmailAndPassword(email, temp);
+    await app2.firestore().doc("users/"+c.user.uid).set({email, username:u, role:"user", mustChange:true});
+    await db.doc("usernames/"+u).set({uid:c.user.uid, email});
+    const rs = await db.collection("purchaseRequests").where("requesterId","==",oldUid).get();
+    for(let i = 0; i < rs.docs.length; i += 400){
+      const b = db.batch(); rs.docs.slice(i, i+400).forEach(d => b.update(d.ref, {requesterId:c.user.uid})); await b.commit();
+    }
+    await db.doc("recoveryRequests/"+r.id).update({status:"done", handledBy:who()});
+    m.style.color = "var(--ok)";
+    m.textContent = `Done. Give "${u}" this temporary password: ${temp}  (they will be asked to change it when they sign in). ${rs.size} purchase request(s) were kept.`;
+  }catch(e){ m.style.color = ""; m.textContent = e.message; }
+  finally{ if(app2){ await app2.auth().signOut().catch(()=>{}); await app2.delete().catch(()=>{}); } }
+}
+</script>
+</body>
+</html>
