@@ -11,7 +11,6 @@ const fmt = n => Number(n||0).toLocaleString("en-PH",{minimumFractionDigits:2,ma
 const esc = s => String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 let me = null, unsubs = [];
 
-// To add a page later: add a tab here, and call start("<key>", ...) on that page.
 const TABS = {
   guest: [["index.html","Sign in","login"]],
   user:  [["request.html","New Request","request"],["my-requests.html","My Requests","mine"]],
@@ -28,8 +27,6 @@ function showTabs(role, page){
   document.querySelector("header").after(nav);
 }
 
-// page: "login" | "request" | "mine" | "admin" | "reports"
-// onReady(me) runs when the right person is signed in; onReady(null) on the login page when signed out.
 function start(page, onReady){
   auth.onAuthStateChanged(async u => {
     unsubs.forEach(f => f()); unsubs = [];
@@ -38,11 +35,11 @@ function start(page, onReady){
       if(page === "login") onReady(null); else location.href = "index.html";
       return;
     }
-    if(window.signupWait) await window.signupWait;   // let a new account finish saving its profile
+    if(window.signupWait) await window.signupWait;
     const snap = await db.doc("users/"+u.uid).get();
     me = {uid:u.uid, email:u.email, role:(snap.data()||{}).role || "user"};
     const allowed = TABS[me.role].some(t => t[2] === page);
-    if(!allowed){ location.href = HOME[me.role]; return; }   // wrong role or already signed in on login page
+    if(!allowed){ location.href = HOME[me.role]; return; }
     showTabs(me.role, page);
     $("who").innerHTML = `<span>${esc(me.email)} (${me.role})</span><button class="btn alt out" id="out">Sign out</button>`;
     $("out").onclick = () => auth.signOut();
