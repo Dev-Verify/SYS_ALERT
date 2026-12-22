@@ -4,11 +4,21 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin - Purchase Request System</title>
-<link rel="stylesheet" href="css/style.css?v=4">
+<link rel="stylesheet" href="css/style.css?v=5">
+<style>
+  .layout{max-width:1280px;display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:20px;align-items:start}
+  .side{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow-y:auto}
+  .side input{width:80px}
+  .alert{border-left:4px solid var(--stamp);background:var(--soft);padding:8px 10px;margin-top:10px;font-size:13px}
+  .alert b{display:block;font-size:14px}
+  .alert progress{width:100%;height:8px;accent-color:var(--stamp)}
+  @media(max-width:1000px){.layout{grid-template-columns:minmax(0,1fr)}.side{order:-1;position:static;max-height:260px}}
+</style>
 </head>
 <body>
 <header><b>Purchase Request System</b><span id="who"></span></header>
-<main>
+<main class="layout">
+<div>
   <div class="sheet">
     <h2>Cost limit per fund cluster</h2>
     <div class="row" style="justify-content:flex-start">
@@ -18,20 +28,38 @@
       <button class="btn" id="savelimit">Save limit</button>
     </div>
     <p style="margin:8px 0 12px;font-size:13px">Approved requests use up their fund cluster's limit. A request that is more than what remains, or whose fund cluster has no limit, cannot be approved.</p>
-    <div id="warn" role="alert" style="color:var(--stamp);font-weight:bold;margin-bottom:10px"></div>
     <div class="tw"><table class="list" style="min-width:0"><thead><tr><th>Fund cluster</th><th class="n">Limit</th><th class="n">Approved</th><th class="n">Remaining</th></tr></thead><tbody id="budgets"></tbody></table></div>
   </div>
   <div class="sheet">
     <h2>All purchase requests</h2>
     <select id="filter" style="max-width:200px;margin-bottom:10px" aria-label="Filter"><option value="all">All</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select>
-    <div class="tw"><table class="list"><thead><tr><th>PR No.</th><th>Office / Fund</th><th>Requested by</th><th>Items</th><th>Total</th><th>Status</th><th>Action</th></tr>
-      <tr><th><input class="find" type="search" placeholder="Search" aria-label="Search PR No." style="padding:3px 6px;font-size:13px;font-weight:normal"></th><th><input class="find" type="search" placeholder="Search" aria-label="Search Office / Fund" style="padding:3px 6px;font-size:13px;font-weight:normal"></th><th><input class="find" type="search" placeholder="Search" aria-label="Search Requested by" style="padding:3px 6px;font-size:13px;font-weight:normal"></th><th><input class="find" type="search" placeholder="Search" aria-label="Search Items" style="padding:3px 6px;font-size:13px;font-weight:normal"></th><th><input class="find" type="search" placeholder="Search" aria-label="Search Total" style="padding:3px 6px;font-size:13px;font-weight:normal"></th><th><input class="find" type="search" placeholder="Search" aria-label="Search Status" style="padding:3px 6px;font-size:13px;font-weight:normal"></th><th><input class="find" type="search" placeholder="Search" aria-label="Search Action" style="padding:3px 6px;font-size:13px;font-weight:normal"></th></tr></thead><tbody id="all"></tbody></table></div>
+    <div class="tw"><table class="list"><thead><tr><th>Control No.</th><th>Office / Fund</th><th>Requested by</th><th>Items</th><th>Total</th><th>Status</th><th>Action</th></tr>
+      <tr><th><input class="find" type="search" placeholder="Search" aria-label="Search Control No." style="padding:3px 6px;font-size:13px;font-weight:normal"></th><th><input class="find" type="search" placeholder="Search" aria-label="Search Office / Fund" style="padding:3px 6px;font-size:13px;font-weight:normal"></th><th><input class="find" type="search" placeholder="Search" aria-label="Search Requested by" style="padding:3px 6px;font-size:13px;font-weight:normal"></th><th><input class="find" type="search" placeholder="Search" aria-label="Search Items" style="padding:3px 6px;font-size:13px;font-weight:normal"></th><th><input class="find" type="search" placeholder="Search" aria-label="Search Total" style="padding:3px 6px;font-size:13px;font-weight:normal"></th><th><input class="find" type="search" placeholder="Search" aria-label="Search Status" style="padding:3px 6px;font-size:13px;font-weight:normal"></th><th><input class="find" type="search" placeholder="Search" aria-label="Search Action" style="padding:3px 6px;font-size:13px;font-weight:normal"></th></tr></thead><tbody id="all"></tbody></table></div>
   </div>
+  <dialog id="dlg" aria-labelledby="dlg-t" style="border:1px solid var(--rule);background:var(--paper);color:var(--ink);padding:22px;width:calc(100% - 24px);max-width:540px;overflow:visible;font:inherit">
+    <h2 id="dlg-t">Approve request</h2>
+    <p id="dlg-info" style="margin-top:0"></p>
+    <div id="dlg-uacs"></div>
+    <p class="msg" id="dlg-msg" role="alert"></p>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn alt" id="dlg-cancel">Cancel</button><button type="button" class="btn ok" id="dlg-ok" disabled>Approve</button></div>
+  </dialog>
+</div>
+  <aside class="sheet side noprint" aria-labelledby="side-t">
+    <h2 id="side-t">Budget alerts</h2>
+    <label for="alertat">Alert when this % of a limit is used</label>
+    <div class="row" style="justify-content:flex-start;margin-top:0">
+      <input id="alertat" type="number" min="1" max="100" step="1" value="50">
+      <button class="btn alt" id="savealert">Save</button>
+    </div>
+    <div id="warn" role="status"></div>
+  </aside>
 </main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="js/common.js?v=4"></script>
+<script src="js/common.js?v=5"></script>
+<script src="js/uacs-data.js?v=6"></script>
+<script src="js/uacs-picker.js?v=6"></script>
 <script>
 let limits={}, allDocs=[];
 const key=name=>String(name??"").trim().toLowerCase();
@@ -59,50 +87,67 @@ function search(){
 }
 start("admin", ()=>{
   unsubs.push(db.doc("settings/limits").onSnapshot(s=>{
-    limits=(s.exists&&s.data().funds)||{};renderAll();
+    const d=(s.exists&&s.data())||{};
+    limits=d.funds||{};alertAt=Number(d.alertAt)||50;$("alertat").value=alertAt;renderAll();
   }));
   unsubs.push(db.collection("purchaseRequests").orderBy("createdAt","desc").onSnapshot(s=>{
     allDocs=s.docs.map(d=>({id:d.id,...d.data()}));renderAll();
   }));
 });
-const alerted=new Set();
-function checkHalf(names){
-  const high=Object.keys(limits).filter(k=>limits[k].max>0&&used(k)>=limits[k].max*0.5).sort();
-  const text=k=>`${names[k]}: ${Math.floor(used(k)/limits[k].max*100)}% of the limit used, ${fmt(left(k))} remaining`;
-  $("warn").innerHTML=high.map(k=>"⚠ "+esc(text(k))).join("<br>");
-  const fresh=high.filter(k=>!alerted.has(k));
-  alerted.forEach(k=>{if(!high.includes(k))alerted.delete(k)});
-  fresh.forEach(k=>alerted.add(k));
-  if(fresh.length)setTimeout(()=>alert("Warning: at least 50% of the limit is used\n\n"+fresh.map(text).join("\n")),100);
+let alertAt=50;
+$("savealert").onclick=()=>{
+  const n=+$("alertat").value;
+  if(!(n>=1&&n<=100)){alert("Enter a percentage from 1 to 100.");return}
+  db.doc("settings/limits").set({alertAt:n},{merge:true}).catch(e=>alert(e.message));
+};
+function renderAlerts(names){
+  const pct=k=>used(k)/limits[k].max*100;
+  const high=Object.keys(limits).filter(k=>limits[k].max>0&&used(k)*100>=limits[k].max*alertAt).sort((a,b)=>pct(b)-pct(a));
+  $("warn").innerHTML=high.length?high.map(k=>`<div class="alert"><b>⚠ ${esc(names[k])}</b>${Math.floor(pct(k))}% used<progress max="100" value="${Math.min(pct(k),100)}"></progress>${fmt(left(k))} remaining</div>`).join(""):`<p style="font-size:13px">No fund has reached ${alertAt}%.</p>`;
 }
 function renderBudgets(){
   const names={};
   allDocs.forEach(r=>{if(key(r.fundCluster))names[key(r.fundCluster)]=r.fundCluster.trim()});
   Object.entries(limits).forEach(([k,l])=>names[k]=l.name);
   const keys=Object.keys(names).sort();
-  checkHalf(names);
+  renderAlerts(names);
   $("funds").innerHTML=keys.map(k=>`<option value="${esc(names[k])}"></option>`).join("");
   $("budgets").innerHTML=keys.length?keys.map(k=>{
     const rem=left(k);
     return`<tr><td>${esc(names[k])}</td><td class="n">${rem===null?"No limit set":fmt(limits[k].max)}</td><td class="n">${fmt(used(k))}</td><td class="n">${rem===null?"-":fmt(rem)}</td></tr>`;
   }).join(""):`<tr><td colspan="4">No fund clusters yet.</td></tr>`;
 }
+const picker=uacsPicker($("dlg-uacs"),row=>{$("dlg-ok").disabled=!row});
+let target=null;
+function openApprove(r){
+  target=r; picker.reset(); $("dlg-msg").textContent="";
+  $("dlg-info").innerHTML=`<b>${esc(r.prNo)}</b> &middot; ${esc(r.office)} / ${esc(r.fundCluster)}<br>Total: <b>${fmt(r.total)}</b>`;
+  $("dlg").showModal();
+}
+$("dlg-cancel").onclick=()=>$("dlg").close();
+$("dlg-ok").onclick=()=>{
+  const p=picker.get(); if(!p||!target)return;
+  $("dlg-ok").disabled=true;
+  db.doc("purchaseRequests/"+target.id).update({status:"approved",adminNote:"",uacsCode:p[0],uacsName:p[1],reviewedBy:me.username||uname(me.email)})
+    .then(()=>$("dlg").close()).catch(e=>{$("dlg-msg").textContent=e.message;$("dlg-ok").disabled=false});
+};
 function renderAll(){
   renderBudgets();
   const f=$("filter").value,list=allDocs.filter(r=>f==="all"||r.status===f);
   $("all").innerHTML=list.length?list.map(r=>{
     const pend=r.status==="pending",rem=left(key(r.fundCluster));
     const over=pend&&rem!==null&&r.total>rem, blocked=pend&&(rem===null||over);
-    const lines=r.items.map(i=>`${esc(i.description)} (${i.quantity} ${esc(i.unit)} × ${fmt(i.unitCost)})`).join("<br>");
-    return`<tr data-row><td>${esc(r.prNo)}<br><small>${esc(r.date)}</small></td><td>${esc(r.office)}<br><small>${esc(r.fundCluster)}</small></td><td>${esc(r.requesterEmail)}</td><td>${lines}</td>
+    const lines=r.items.map(i=>`${esc(i.description)} (${i.quantity} ${esc(i.unit)} × ${fmt(i.unitCost)})`).join("<br>")+(r.uacsCode?`<br><small>UACS ${esc(r.uacsCode)} - ${esc(r.uacsName)}</small>`:"");
+    return`<tr data-row><td>${esc(r.prNo)}<br><small>${esc(r.date)}</small></td><td>${esc(r.office)}<br><small>${esc(r.fundCluster)}</small></td><td>${esc(r.requesterName||uname(r.requesterEmail))}</td><td>${lines}</td>
     <td>${fmt(r.total)}${over?`<br><span class="over">OVER LIMIT</span>`:""}</td><td><span class="tag ${r.status}">${r.status}</span></td>
     <td>${pend?`<button class="btn ok" ${blocked?"disabled title='Set or raise the limit for this fund cluster'":""} data-a="approved" data-id="${r.id}">Approve</button> <button class="btn no" data-a="rejected" data-id="${r.id}">Reject</button>`:esc(r.adminNote)}</td></tr>`;
   }).join(""):`<tr><td colspan="7">No requests to show.</td></tr>`;
   $("all").insertAdjacentHTML("beforeend",`<tr id="nomatch" hidden><td colspan="7">No requests match your search.</td></tr>`);
   search();
   $("all").querySelectorAll("button[data-a]").forEach(b=>b.onclick=()=>{
+    if(b.dataset.a==="approved")return openApprove(allDocs.find(x=>x.id===b.dataset.id));
     const note=b.dataset.a==="rejected"?(prompt("Reason for rejecting (shown to requester):")||""):"";
-    db.doc("purchaseRequests/"+b.dataset.id).update({status:b.dataset.a,adminNote:note,reviewedBy:me.email}).catch(e=>alert(e.message));
+    db.doc("purchaseRequests/"+b.dataset.id).update({status:b.dataset.a,adminNote:note,reviewedBy:me.username||uname(me.email)}).catch(e=>alert(e.message));
   });
 }
 </script>
