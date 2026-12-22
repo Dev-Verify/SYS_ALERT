@@ -42,7 +42,7 @@
 <main>
   <div class="sheet noprint">
     <h2>Filters</h2>
-    <div><label for="q">Search</label><input id="q" type="search" placeholder="Request ID, requester, description, item, office or amount" autocomplete="off"></div>
+    <div><label for="q">Search</label><input id="q" type="search" placeholder="Control No., requester, description, item, office or amount" autocomplete="off"></div>
     <div class="grid">
       <div><label for="ty">Purchase request type</label><select id="ty"><option value="all">All Types</option></select></div>
       <div><label for="of">Office/Section</label><select id="of"><option value="all">All</option></select></div>
@@ -79,7 +79,7 @@
 
   <div class="sheet"><h2>Requests in this report</h2>
     <p id="count" role="status"></p>
-    <div class="tw"><table class="list"><thead><tr><th>Request ID</th><th>Date submitted</th><th>Requested by</th><th>Office</th><th>Type</th><th>Description</th><th class="n">Amount</th><th>Status</th><th class="noprint">View</th></tr></thead><tbody id="detail"></tbody></table></div>
+    <div class="tw"><table class="list"><thead><tr><th>Control No.</th><th>Date submitted</th><th>Requested by</th><th>Office</th><th>Type</th><th>Description</th><th class="n">Amount</th><th>Status</th><th class="noprint">View</th></tr></thead><tbody id="detail"></tbody></table></div>
   </div>
 </main>
 <div id="view" role="dialog" aria-modal="true" aria-label="Purchase request report" hidden>
@@ -89,14 +89,14 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="js/common.js"></script>
+<script src="js/common.js?v=5"></script>
 <script>
 let all=[], shown=[];
 const TYPES=["Travel","Supplies","Equipment"]; // edit to match your categories
 const LABELS={approved:"Approved",rejected:"Rejected",pending:"Under Review"};
 
 const idOf=r=>r.prNo||r.id;
-const nameOf=r=>r.requesterName||r.requestedBy||r.requesterEmail||"";
+const nameOf=r=>r.requesterName||r.requestedBy||uname(r.requesterEmail)||"";
 const typeOf=r=>String(r.type||r.requestType||r.category||"").trim()||"Unspecified";
 const itemsOf=r=>Array.isArray(r.items)?r.items:[];
 const descOf=r=>[r.purpose||r.description,itemsOf(r).map(i=>i.description).filter(Boolean).join(", ")].filter(Boolean).join(": ");
@@ -112,7 +112,7 @@ function statusOf(r){
   return ["pending","under review","for review"].includes(v)?"pending":v;
 }
 function searchText(r){
-  return [r.id,r.prNo,r.requesterName,r.requestedBy,r.requesterEmail,r.office,r.entity,r.fundCluster,typeOf(r),
+  return [r.id,r.prNo,r.requesterName,r.requestedBy,uname(r.requesterEmail),r.uacsCode,r.uacsName,r.office,r.entity,r.fundCluster,typeOf(r),
     r.purpose,r.description,r.adminNote,dateOf(r),amount(r),fmt(amount(r)),LABELS[statusOf(r)]||r.status,
     ...itemsOf(r).flatMap(i=>[i.description,i.unit,i.quantity,i.unitCost])].join(" ").toLowerCase();
 }
@@ -169,7 +169,7 @@ function render(){
   $("by-month").innerHTML=tbl(group(shown,r=>dateOf(r).slice(0,7)).sort((a,b)=>b[0].localeCompare(a[0])));
   $("detail").innerHTML=shown.length?shown.map(r=>{
     const k=statusOf(r), cls=LABELS[k]?k:"";
-    return `<tr><td>${esc(idOf(r))}</td><td>${esc(dateOf(r))}</td><td>${esc(nameOf(r))}</td><td>${esc(r.office||"")}</td><td>${esc(typeOf(r))}</td><td class="desc">${esc(descOf(r))}</td><td class="n">${fmt(amount(r))}</td><td><span class="tag ${cls}">${esc(LABELS[k]||r.status)}</span></td><td class="noprint"><button type="button" class="btn alt" data-view="${esc(r.id)}">View</button></td></tr>`;
+    return `<tr><td>${esc(idOf(r))}</td><td>${esc(dateOf(r))}</td><td>${esc(nameOf(r))}</td><td>${esc(r.office||"")}</td><td>${esc(typeOf(r))}</td><td class="desc">${esc(descOf(r))}${r.uacsCode?`<br><small>UACS ${esc(r.uacsCode)} - ${esc(r.uacsName||"")}</small>`:""}</td><td class="n">${fmt(amount(r))}</td><td><span class="tag ${cls}">${esc(LABELS[k]||r.status)}</span></td><td class="noprint"><button type="button" class="btn alt" data-view="${esc(r.id)}">View</button></td></tr>`;
   }).join(""):`<tr><td colspan="9">No requests match. Clear the search or change the filters.</td></tr>`;
 }
 $("print").onclick=()=>window.print();
@@ -183,7 +183,7 @@ function reportHTML(r){
   return `<h2>PURCHASE REQUEST</h2>
   <table>
     <tr><td><b>Entity name:</b> ${esc(r.entity||"")}</td><td><b>Fund cluster:</b> ${esc(r.fundCluster||"")}</td></tr>
-    <tr><td><b>Office/Section:</b> ${esc(r.office||"")}</td><td><b>PR No.:</b> ${esc(idOf(r))}</td></tr>
+    <tr><td><b>Office/Section:</b> ${esc(r.office||"")}</td><td><b>Control No.:</b> ${esc(idOf(r))}</td></tr>
     <tr><td><b>Type:</b> ${esc(typeOf(r))}</td><td><b>Date:</b> ${esc(dateOf(r))}</td></tr>
   </table>
   <table>
@@ -192,6 +192,7 @@ function reportHTML(r){
   </table>
   <table>
     <tr><td><b>Purpose:</b> ${esc(r.purpose||r.description||"")}</td></tr>
+    ${r.uacsCode?`<tr><td><b>UACS Object Code:</b> ${esc(r.uacsCode)} - ${esc(r.uacsName||"")}</td></tr>`:""}
     <tr><td><b>Status:</b> ${esc(status)}${r.adminNote?`<br><b>Admin note:</b> ${esc(r.adminNote)}`:""}</td></tr>
   </table>
   <table class="sign">
@@ -213,8 +214,8 @@ $("view-print").onclick=()=>window.print();
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeView();});
 $("csv").onclick=()=>{
   const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
-  const head=["Date submitted","Request ID","Type","Description","Entity","Fund cluster","Office","Requested by","Items","Total","Status","Admin note"];
-  const lines=shown.map(r=>[dateOf(r),idOf(r),typeOf(r),r.purpose||r.description,r.entity,r.fundCluster,r.office,nameOf(r),itemsOf(r).map(i=>`${i.description} (${i.quantity} ${i.unit} x ${i.unitCost})`).join("; "),amount(r),LABELS[statusOf(r)]||r.status,r.adminNote].map(q).join(","));
+  const head=["Date submitted","Control No.","Type","Description","Entity","Fund cluster","UACS code","UACS account","Office","Requested by","Items","Total","Status","Admin note"];
+  const lines=shown.map(r=>[dateOf(r),idOf(r),typeOf(r),r.purpose||r.description,r.entity,r.fundCluster,r.uacsCode,r.uacsName,r.office,nameOf(r),itemsOf(r).map(i=>`${i.description} (${i.quantity} ${i.unit} x ${i.unitCost})`).join("; "),amount(r),LABELS[statusOf(r)]||r.status,r.adminNote].map(q).join(","));
   const blob=new Blob(["\ufeff"+[head.map(q).join(","),...lines].join("\r\n")],{type:"text/csv"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="purchase-requests.csv";a.click();
 };
