@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reports - Purchase Request System</title>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=5">
 <style>
 .checks{border:0;padding:0;margin:12px 0;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
 .checks legend{font-weight:bold;margin-bottom:6px}
@@ -59,14 +59,14 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="js/common.js"></script>
+<script src="js/common.js?v=5"></script>
 <script>
 let all=[], shown=[];
 const TYPES=["Travel","Supplies","Equipment"]; // edit to match your categories
 const LABELS={approved:"Approved",rejected:"Rejected",pending:"Under Review"};
 
 const idOf=r=>r.prNo||r.id;
-const nameOf=r=>r.requesterName||r.requestedBy||r.requesterEmail||"";
+const nameOf=r=>r.requesterName||r.requestedBy||uname(r.requesterEmail)||"";
 const typeOf=r=>String(r.type||r.requestType||r.category||"").trim()||"Unspecified";
 const itemsOf=r=>Array.isArray(r.items)?r.items:[];
 const descOf=r=>[r.purpose||r.description,itemsOf(r).map(i=>i.description).filter(Boolean).join(", ")].filter(Boolean).join(": ");
@@ -82,7 +82,7 @@ function statusOf(r){
   return ["pending","under review","for review"].includes(v)?"pending":v;
 }
 function searchText(r){
-  return [r.id,r.prNo,r.requesterName,r.requestedBy,r.requesterEmail,r.office,r.entity,r.fundCluster,typeOf(r),
+  return [r.id,r.prNo,nameOf(r),r.office,r.entity,r.fundCluster,typeOf(r),
     r.purpose,r.description,r.adminNote,dateOf(r),amount(r),fmt(amount(r)),LABELS[statusOf(r)]||r.status,
     ...itemsOf(r).flatMap(i=>[i.description,i.unit,i.quantity,i.unitCost])].join(" ").toLowerCase();
 }
