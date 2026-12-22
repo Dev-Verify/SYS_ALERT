@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>New Request - Purchase Request System</title>
-<link rel="stylesheet" href="css/style.css?v=4">
+<link rel="stylesheet" href="css/style.css?v=5">
 </head>
 <body>
 <header><b>Purchase Request System</b><span id="who"></span></header>
@@ -15,7 +15,7 @@
       <div><label for="entity">Entity name</label><input id="entity" value="DAR"></div>
       <div><label for="fund">Fund cluster</label><input id="fund" value="SPLIT Fund"></div>
       <div><label for="office">Office/Section</label><input id="office" value="LTID"></div>
-      <div><label for="prno">PR No.</label><input id="prno"></div>
+      <div><label for="prno">Control No.</label><input id="prno"></div>
       <div><label for="rcc">Responsibility center code</label><input id="rcc" value="04-001-05-00057-2018"></div>
       <div><label for="date">Date</label><input id="date" type="date"></div>
     </div>
@@ -34,7 +34,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="js/common.js?v=4"></script>
+<script src="js/common.js?v=5"></script>
 <script>
 function addRow(){
   const tr=document.createElement("tr");
@@ -55,7 +55,7 @@ function calc(){
 $("addrow").onclick=addRow;
 $("submit").onclick=async()=>{
   const items=rows().filter(r=>r.description&&r.quantity>0);
-  if(!$("prno").value.trim()||!items.length){$("umsg").textContent="Enter a PR number and at least one item with a quantity.";return}
+  if(!$("prno").value.trim()||!items.length){$("umsg").textContent="Enter a Control No. and at least one item with a quantity.";return}
   $("umsg").textContent="";
   const total=items.reduce((a,r)=>a+r.total,0);
   try{
