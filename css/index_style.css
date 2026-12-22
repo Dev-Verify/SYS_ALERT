@@ -1,0 +1,78 @@
+:root{--paper:#fff;--ink:#17251c;--rule:#c5d3c8;--soft:#e8f1ea;--stamp:#b3261e;--ok:#1f7a3f;--hl:#10572c;--gold:#f6be1f}
+*{box-sizing:border-box}
+body{margin:0;background:#f2f6f1;color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Arial,sans-serif}
+header{background:var(--hl);color:#fff;padding:10px 20px;border-bottom:4px solid var(--gold);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+header b{font-size:17px;display:flex;align-items:center;gap:10px}
+header b::before{content:"";width:36px;height:36px;border-radius:50%;background:url("../images/DARLOGO1.png") center/cover}
+#who{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+#who nav{display:flex;gap:4px}
+#who nav a{color:#fff;text-decoration:none;padding:4px 12px;border-bottom:2px solid transparent}
+#who nav a:hover{border-color:#fff9}
+#who nav a.on{border-color:var(--gold);font-weight:bold}
+.out{color:#fff!important;border-color:#fff!important;padding:3px 10px!important}
+main{max-width:980px;margin:20px auto;padding:0 12px}
+.sheet{background:var(--paper);border:1px solid var(--rule);border-top:4px solid var(--hl);border-radius:10px;box-shadow:0 4px 14px rgba(16,87,44,.08);padding:22px;margin-bottom:20px}
+h1{text-align:center;font-size:22px;margin:0 0 14px;letter-spacing:.5px;color:var(--hl)}
+h2{font-size:17px;margin:0 0 10px;color:var(--hl)}
+label{display:block;font-size:12px;color:#555;margin-bottom:2px}
+input,select,textarea,button{font:inherit}
+input,select{width:100%;padding:6px 8px;border:1px solid var(--rule);border-radius:6px;background:#fff;color:var(--ink)}
+input:focus,button:focus-visible,select:focus,a:focus-visible{outline:2px solid #c48f00;outline-offset:1px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:14px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:720px}
+th,td{border:1px solid var(--rule);padding:3px;vertical-align:top}
+th{background:var(--soft);font-size:13px;text-align:center}
+td input{border:0;background:transparent;padding:5px}
+td.t{text-align:right;padding:8px;white-space:nowrap}
+.btn{background:var(--hl);color:#fff;border:0;border-radius:6px;padding:8px 16px;font-weight:600;cursor:pointer}
+.btn:hover:not(:disabled){filter:brightness(1.15)}
+.btn.alt{background:transparent;color:var(--hl);border:1px solid var(--hl)}
+.btn.ok{background:var(--ok)}.btn.no{background:var(--stamp)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between;margin-top:12px}
+.grand{font-size:18px;font-weight:bold}
+.tag{display:inline-block;padding:1px 10px;border:1px solid;border-radius:20px;font-size:12px}
+.pending{color:#8a5a00}.approved{color:var(--ok)}.rejected{color:var(--stamp)}
+.over{color:var(--stamp);font-weight:bold;border:2px solid var(--stamp);padding:0 6px;transform:rotate(-3deg);display:inline-block}
+.list td,.list th{border-color:var(--rule);padding:6px 8px;font-size:14px}
+.list td.n,.list th.n{text-align:right}
+.list input{border:1px solid var(--rule)}
+.msg{color:var(--stamp);min-height:20px;margin:6px 0}
+.auth{max-width:380px;margin:60px auto}
+.hide{display:none}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:20px}
+.stat{background:var(--paper);border:1px solid var(--rule);border-top:3px solid var(--hl);border-radius:10px;padding:12px 14px}
+.stat small{display:block;color:#555}.stat b{font-size:20px}
+.stat.ok{border-top-color:var(--ok)}.stat.warn{border-top-color:#8a5a00}.stat.bad{border-top-color:var(--stamp)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+.cols table{min-width:0}
+@media print{header,.noprint{display:none!important}body{background:#fff}.sheet,.stat{border-color:#999}}
+
+/* DAR banner behind every page */
+body::before{content:"";position:fixed;inset:0;z-index:-1;
+  background:linear-gradient(rgba(242,246,241,.72),rgba(242,246,241,.72)),url("../images/DARBACKROUND.png") center/cover}
+.sheet,.stat{background:rgba(255,255,255,.95)}
+
+@media print{body::before{display:none}}
+
+/* Sign in screen: large, plain, high contrast */
+#auth{position:fixed;inset:0;z-index:1000;overflow:auto;display:flex;padding:20px;color:#111;
+  font-family:"Segoe UI",Arial,sans-serif;
+  background:linear-gradient(rgba(8,50,28,.8),rgba(8,50,28,.8)),url("../images/DARBACKROUND.png") center/cover #10572c}
+#auth.hide{display:none}
+.box{margin:auto;width:100%;max-width:460px;background:#fff;border-radius:12px;padding:26px 30px;text-align:center}
+.box img{width:96px;height:96px;border-radius:50%}
+.box h1{margin:8px 0 0;font-size:26px;color:#0b4020}
+.box .office{margin:0 0 6px;font-size:17px}
+.box label{text-align:left;color:#111;font-size:19px;font-weight:700;margin:14px 0 4px}
+.box input[type=email],.box input[type=password],.box input[type=text]{font-size:20px;padding:12px;border:2px solid #555;border-radius:8px}
+.box .showpw{display:flex;align-items:center;gap:10px;font-weight:400;font-size:18px}
+.box .showpw input{width:22px;height:22px}
+.box .msg{font-size:18px;font-weight:700}
+.go{width:100%;padding:14px;font-size:21px;font-weight:700;color:#fff;background:#10572c;border:2px solid #10572c;border-radius:8px;cursor:pointer}
+.go.alt{color:#10572c;background:#fff}
+.link{margin-top:14px;background:none;border:0;color:#0b4020;font-size:18px;text-decoration:underline;cursor:pointer}
+.first{margin-top:18px;padding-top:6px;border-top:2px solid #ddd}
+.first p{font-size:17px}
+#auth input:focus,#auth button:focus-visible{outline:4px solid #f6be1f;outline-offset:1px}

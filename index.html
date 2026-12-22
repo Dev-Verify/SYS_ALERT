@@ -4,18 +4,27 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Purchase Request System</title>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/index_style.css">
 </head>
 <body>
 <header><b>Purchase Request System</b><span id="who"></span></header>
 <main>
-<section id="auth" class="sheet auth hide">
-  <h2>Sign in</h2>
-  <label for="em">Email</label><input id="em" type="email" autocomplete="username">
-  <label for="pw" style="margin-top:8px">Password</label><input id="pw" type="password" autocomplete="current-password">
-  <p class="msg" id="amsg" role="alert"></p>
-  <button class="btn" id="login">Sign in</button>
-  <button class="btn alt" id="signup">Create account</button>
+<section id="auth" class="hide">
+  <div class="box">
+    <img src="images/DARLOGO1.png" alt="DAR Zamboanga Peninsula seal">
+    <h1>Purchase Request System</h1>
+    <p class="office">DAR Region IX, Zamboanga del Norte</p>
+    <label for="em">Email</label><input id="em" type="email" autocomplete="username">
+    <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password">
+    <label class="showpw"><input id="showpw" type="checkbox"> Show password</label>
+    <p class="msg" id="amsg" role="alert"></p>
+    <button class="go" id="login">SIGN IN</button>
+    <button class="link" id="forgot">I forgot my password</button>
+    <div class="first">
+      <p>First time here? Type your email and a new password above, then press this button.</p>
+      <button class="go alt" id="signup">CREATE ACCOUNT</button>
+    </div>
+  </div>
 </section>
 
 <section id="user" class="hide">
@@ -48,13 +57,33 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="js/common.js"></script>
 <script>
-$("login").onclick=()=>auth.signInWithEmailAndPassword($("em").value,$("pw").value).catch(e=>$("amsg").textContent=e.message);
+$("login").onclick=()=>{say("");auth.signInWithEmailAndPassword($("em").value.trim(),$("pw").value).catch(plain)};
 $("signup").onclick=async()=>{
   try{
     const c=await auth.createUserWithEmailAndPassword($("em").value,$("pw").value);
     await db.doc("users/"+c.user.uid).set({email:c.user.email,role:"user"});
-  }catch(e){$("amsg").textContent=e.message}
+  }catch(e){plain(e)}
 };
+const say=t=>$("amsg").textContent=t;
+const plain=e=>say({
+  "auth/invalid-email":"Please check your email address.",
+  "auth/missing-password":"Please type your password.",
+  "auth/invalid-credential":"Wrong email or password. Please try again.",
+  "auth/invalid-login-credentials":"Wrong email or password. Please try again.",
+  "auth/wrong-password":"Wrong email or password. Please try again.",
+  "auth/user-not-found":"Wrong email or password. Please try again.",
+  "auth/email-already-in-use":"This email already has an account. Press SIGN IN.",
+  "auth/weak-password":"Your password needs at least 6 characters.",
+  "auth/network-request-failed":"No internet connection. Please check and try again.",
+  "auth/too-many-requests":"Too many tries. Please wait a few minutes."
+}[e.code]||"Something went wrong. Please ask your administrator for help.");
+$("showpw").onchange=e=>$("pw").type=e.target.checked?"text":"password";
+$("forgot").onclick=()=>{
+  const email=$("em").value.trim();
+  if(!email){say("Type your email first, then press I forgot my password.");return}
+  auth.sendPasswordResetEmail(email).then(()=>say("Check your email for a link to change your password.")).catch(plain);
+};
+$("em").onkeydown=$("pw").onkeydown=e=>{if(e.key==="Enter")$("login").click()};
 function addRow(){
   const tr=document.createElement("tr");
   tr.innerHTML=`<td><input class="sn"></td><td><input class="un" value="PAX"></td><td><input class="ds"></td><td><input class="qt" type="number" min="0" step="any"></td><td><input class="uc" type="number" min="0" step="0.01"></td><td class="t">0.00</td>`;
