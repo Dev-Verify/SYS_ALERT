@@ -97,11 +97,11 @@ start("admin", ()=>{
     allDocs=s.docs.map(d=>({id:d.id,...d.data()}));renderAll();
   }));
 });
-const alertAt=50;
+const alertAt=1;
 function renderAlerts(names){
   const pct=k=>used(k)/limits[k].max*100;
   const high=Object.keys(limits).filter(k=>limits[k].max>0&&used(k)*100>=limits[k].max*alertAt).sort((a,b)=>pct(b)-pct(a));
-  $("warn").innerHTML=high.length?high.map(k=>`<div class="alert"><b>⚠ ${esc(names[k])}</b>${Math.floor(pct(k))}% used<progress max="100" value="${Math.min(pct(k),100)}"></progress>${fmt(left(k))} remaining</div>`).join(""):`<p style="font-size:13px">No fund has reached ${alertAt}%.</p>`;
+  $("warn").innerHTML=high.length?high.map(k=>`<div class="alert"><b>⚠ ${esc(names[k])}</b>${Math.floor(pct(k)*10)/10}% used<progress max="100" value="${Math.min(pct(k),100)}"></progress>${fmt(left(k))} remaining</div>`).join(""):`<p style="font-size:13px">No fund has reached ${alertAt}%.</p>`;
 }
 function renderBudgets(){
   const names={};
