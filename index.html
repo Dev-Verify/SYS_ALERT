@@ -4,35 +4,109 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sign in - Purchase Request System</title>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=4">
+<style>.lnk{background:none;border:0;color:var(--hl);text-decoration:underline;cursor:pointer;padding:0;font-size:13px}.ok{color:var(--ok)}</style>
 </head>
 <body>
 <header><b>Purchase Request System</b><span id="who"></span></header>
 <main>
-<section class="sheet auth">
+
+<section class="sheet auth" id="p-login">
   <h2>Sign in</h2>
-  <label for="em">Email</label><input id="em" type="email" autocomplete="username">
+  <label for="un">Username</label><input id="un" type="text" autocomplete="username" autocapitalize="none" spellcheck="false">
   <label for="pw" style="margin-top:8px">Password</label><input id="pw" type="password" autocomplete="current-password">
-  <p class="msg" id="amsg" role="alert"></p>
+  <p class="msg" id="lmsg" role="alert"></p>
   <button class="btn" id="login">Sign in</button>
-  <button class="btn alt" id="signup">Create account</button>
+  <div class="row" style="margin-top:14px"><button class="lnk" id="to-forgot">Forgot password?</button><button class="lnk" id="to-signup">Create account</button></div>
 </section>
+
+<section class="sheet auth hide" id="p-signup">
+  <h2>Create account</h2>
+  <label for="su-un">Username</label><input id="su-un" type="text" autocomplete="username" autocapitalize="none" spellcheck="false">
+  <label for="su-em" style="margin-top:8px">Recovery email (used only to reset your password)</label><input id="su-em" type="email" autocomplete="email">
+  <label for="su-pw" style="margin-top:8px">Password (at least 6 characters)</label><input id="su-pw" type="password" autocomplete="new-password">
+  <label for="su-pw2" style="margin-top:8px">Confirm password</label><input id="su-pw2" type="password" autocomplete="new-password">
+  <p class="msg" id="smsg" role="alert"></p>
+  <button class="btn" id="signup">Create account</button>
+  <div class="row" style="margin-top:14px"><button class="lnk back">Back to sign in</button></div>
+  <p style="font-size:12px;color:#555;margin:10px 0 0">Username: 3-20 characters (letters, numbers, dot, dash, underscore).</p>
+</section>
+
+<section class="sheet auth hide" id="p-forgot">
+  <h2>Forgot password</h2>
+  <p style="margin-top:0">Enter your username. We will send a reset link to the recovery email you used when creating the account.</p>
+  <label for="fp-un">Username</label><input id="fp-un" type="text" autocapitalize="none" spellcheck="false">
+  <p class="msg" id="fmsg" role="alert"></p>
+  <button class="btn" id="reset">Send reset link</button>
+  <div class="row" style="margin-top:14px"><button class="lnk back">Back to sign in</button></div>
+  <p style="font-size:12px;color:#555;margin:10px 0 0">Older accounts without a recovery email cannot be reset this way. Please ask the admin.</p>
+</section>
+
 </main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="js/common.js"></script>
+<script src="js/common.js?v=4"></script>
 <script>
-$("login").onclick=()=>auth.signInWithEmailAndPassword($("em").value,$("pw").value).catch(e=>$("amsg").textContent=e.message);
-$("signup").onclick=async()=>{
-  let done; window.signupWait=new Promise(r=>done=r);
-  try{
-    const c=await auth.createUserWithEmailAndPassword($("em").value,$("pw").value);
-    await db.doc("users/"+c.user.uid).set({email:c.user.email,role:"user"});
-  }catch(e){$("amsg").textContent=e.message}
-  finally{done()}
+const show = id => ["p-login","p-signup","p-forgot"].forEach(p => $(p).classList.toggle("hide", p !== id));
+$("to-signup").onclick = () => show("p-signup");
+$("to-forgot").onclick = () => show("p-forgot");
+document.querySelectorAll(".back").forEach(b => b.onclick = () => show("p-login"));
+
+const nice = e => ({
+  "auth/invalid-credential":"Wrong username or password.",
+  "auth/invalid-email":"Please enter a valid email address.",
+  "auth/email-already-in-use":"That email is already used by another account.",
+  "auth/weak-password":"Password must be at least 6 characters.",
+  "auth/too-many-requests":"Too many attempts. Please wait a moment and try again."
+}[e.code] || e.message);
+
+// username -> login email (older accounts fall back to the hidden address; a full email also works)
+async function resolveEmail(u){
+  u = u.trim().toLowerCase();
+  if(u.includes("@")) return u;
+  try{ const s = await db.doc("usernames/"+u).get(); if(s.exists) return s.data().email; }catch(e){}
+  return toEmail(u);
+}
+
+$("login").onclick = async () => {
+  $("lmsg").textContent = "";
+  try{ await auth.signInWithEmailAndPassword(await resolveEmail($("un").value), $("pw").value); }
+  catch(e){ $("lmsg").textContent = nice(e); }
 };
-start("login", ()=>{});
+$("pw").addEventListener("keydown", e => { if(e.key === "Enter") $("login").click(); });
+
+$("signup").onclick = async () => {
+  const u = $("su-un").value.trim().toLowerCase(), em = $("su-em").value.trim().toLowerCase(), pw = $("su-pw").value, m = $("smsg");
+  m.textContent = "";
+  if(!/^[a-z0-9._-]{3,20}$/.test(u)) return m.textContent = "Username must be 3-20 characters: letters, numbers, dot, dash or underscore.";
+  if(!/^\S+@\S+\.\S+$/.test(em)) return m.textContent = "Enter a valid recovery email.";
+  if(pw.length < 6) return m.textContent = "Password must be at least 6 characters.";
+  if(pw !== $("su-pw2").value) return m.textContent = "The passwords do not match.";
+  let done; window.signupWait = new Promise(r => done = r);
+  try{
+    if((await db.doc("usernames/"+u).get()).exists) throw {message:"That username is already taken."};
+    const c = await auth.createUserWithEmailAndPassword(em, pw);
+    try{
+      const b = db.batch();
+      b.set(db.doc("users/"+c.user.uid), {email:em, username:u, role:"user"});
+      b.set(db.doc("usernames/"+u), {uid:c.user.uid, email:em});
+      await b.commit();
+    }catch(err){ await c.user.delete().catch(()=>{}); throw {message:"That username is already taken."}; }
+  }catch(e){ m.textContent = e.code ? nice(e) : e.message; }
+  finally{ done(); }
+};
+
+$("reset").onclick = async () => {
+  const m = $("fmsg"); m.className = "msg"; m.textContent = "";
+  const u = $("fp-un").value.trim();
+  if(!u){ m.textContent = "Enter your username."; return; }
+  const em = await resolveEmail(u);
+  if(!em.endsWith(USER_DOMAIN)) await auth.sendPasswordResetEmail(em).catch(()=>{});
+  m.className = "msg ok";
+  m.textContent = "If that username has a recovery email, a reset link has been sent. Check your inbox and spam folder.";
+};
+start("login", () => {});
 </script>
 </body>
 </html>

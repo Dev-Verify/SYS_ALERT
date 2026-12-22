@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reports - Purchase Request System</title>
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=4">
 </head>
 <body>
 <header><b>Purchase Request System</b><span id="who"></span></header>
@@ -41,7 +41,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="js/common.js"></script>
+<script src="js/common.js?v=4"></script>
 <script>
 let all=[], shown=[];
 ["from","to","st","of"].forEach(i=>$(i).onchange=render);
@@ -68,13 +68,13 @@ function render(){
   const tbl=(entries)=>entries.length?entries.map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${v.n}</td><td class="n">${fmt(v.t)}</td></tr>`).join(""):`<tr><td colspan="3">No data.</td></tr>`;
   $("by-office").innerHTML=tbl(group(shown,r=>r.office).sort((a,b)=>b[1].t-a[1].t));
   $("by-month").innerHTML=tbl(group(shown,r=>(r.date||"").slice(0,7)).sort((a,b)=>b[0].localeCompare(a[0])));
-  $("detail").innerHTML=shown.length?shown.map(r=>`<tr><td>${esc(r.date)}</td><td>${esc(r.prNo)}</td><td>${esc(r.office)}</td><td>${esc(r.requesterEmail)}</td><td class="n">${fmt(r.total)}</td><td><span class="tag ${r.status}">${r.status}</span></td></tr>`).join(""):`<tr><td colspan="6">No requests match these filters.</td></tr>`;
+  $("detail").innerHTML=shown.length?shown.map(r=>`<tr><td>${esc(r.date)}</td><td>${esc(r.prNo)}</td><td>${esc(r.office)}</td><td>${esc((r.requesterName||uname(r.requesterEmail)))}</td><td class="n">${fmt(r.total)}</td><td><span class="tag ${r.status}">${r.status}</span></td></tr>`).join(""):`<tr><td colspan="6">No requests match these filters.</td></tr>`;
 }
 $("print").onclick=()=>window.print();
 $("csv").onclick=()=>{
   const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
   const head=["Date","PR No.","Entity","Fund cluster","Office","Requested by","Items","Total","Status","Admin note"];
-  const lines=shown.map(r=>[r.date,r.prNo,r.entity,r.fundCluster,r.office,r.requesterEmail,r.items.map(i=>`${i.description} (${i.quantity} ${i.unit} x ${i.unitCost})`).join("; "),r.total,r.status,r.adminNote].map(q).join(","));
+  const lines=shown.map(r=>[r.date,r.prNo,r.entity,r.fundCluster,r.office,(r.requesterName||uname(r.requesterEmail)),r.items.map(i=>`${i.description} (${i.quantity} ${i.unit} x ${i.unitCost})`).join("; "),r.total,r.status,r.adminNote].map(q).join(","));
   const blob=new Blob(["\ufeff"+[head.map(q).join(","),...lines].join("\r\n")],{type:"text/csv"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="purchase-requests.csv";a.click();
 };
