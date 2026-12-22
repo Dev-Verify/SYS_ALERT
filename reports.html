@@ -5,18 +5,35 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reports - Purchase Request System</title>
 <link rel="stylesheet" href="css/style.css">
+<style>
+.checks{border:0;padding:0;margin:12px 0;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+.checks legend{font-weight:bold;margin-bottom:6px}
+.checks label{display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer}
+.checks input{width:auto;margin:0}
+#q{width:100%;box-sizing:border-box}
+#detail td{vertical-align:top}
+#detail td.desc{min-width:220px;white-space:normal;overflow-wrap:anywhere}
+</style>
 </head>
 <body>
 <header><b>Purchase Request System</b><span id="who"></span></header>
 <main>
   <div class="sheet noprint">
     <h2>Filters</h2>
+    <div><label for="q">Search</label><input id="q" type="search" placeholder="Request ID, requester, description, item, office or amount" autocomplete="off"></div>
     <div class="grid">
+      <div><label for="ty">Purchase request type</label><select id="ty"><option value="all">All Types</option></select></div>
+      <div><label for="of">Office/Section</label><select id="of"><option value="all">All</option></select></div>
       <div><label for="from">From date</label><input id="from" type="date"></div>
       <div><label for="to">To date</label><input id="to" type="date"></div>
-      <div><label for="st">Status</label><select id="st"><option value="all">All</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></div>
-      <div><label for="of">Office/Section</label><select id="of"><option value="all">All</option></select></div>
     </div>
+    <fieldset class="checks">
+      <legend>Status</legend>
+      <label><input type="checkbox" name="st" value="approved" checked> Approved</label>
+      <label><input type="checkbox" name="st" value="rejected" checked> Rejected</label>
+      <label><input type="checkbox" name="st" value="pending" checked> Under Review</label>
+      <button type="button" class="btn alt" id="reset">Show all statuses</button>
+    </fieldset>
     <button class="btn" id="csv">Download CSV</button>
     <button class="btn alt" id="print">Print</button>
   </div>
@@ -25,7 +42,7 @@
     <div class="stat"><small>Requests</small><b id="s-n">0</b></div>
     <div class="stat"><small>Total amount</small><b id="s-all">0.00</b></div>
     <div class="stat ok"><small>Approved</small><b id="s-ok">0.00</b></div>
-    <div class="stat warn"><small>Pending</small><b id="s-pe">0.00</b></div>
+    <div class="stat warn"><small>Under Review</small><b id="s-pe">0.00</b></div>
     <div class="stat bad"><small>Rejected</small><b id="s-no">0.00</b></div>
   </div>
 
@@ -35,7 +52,8 @@
   </div>
 
   <div class="sheet"><h2>Requests in this report</h2>
-    <div class="tw"><table class="list"><thead><tr><th>Date</th><th>PR No.</th><th>Office</th><th>Requested by</th><th class="n">Total</th><th>Status</th></tr></thead><tbody id="detail"></tbody></table></div>
+    <p id="count" role="status"></p>
+    <div class="tw"><table class="list"><thead><tr><th>Request ID</th><th>Date submitted</th><th>Requested by</th><th>Office</th><th>Type</th><th>Description</th><th class="n">Amount</th><th>Status</th></tr></thead><tbody id="detail"></tbody></table></div>
   </div>
 </main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -44,37 +62,85 @@
 <script src="js/common.js"></script>
 <script>
 let all=[], shown=[];
-["from","to","st","of"].forEach(i=>$(i).onchange=render);
+const TYPES=["Travel","Supplies","Equipment"]; // edit to match your categories
+const LABELS={approved:"Approved",rejected:"Rejected",pending:"Under Review"};
+
+const idOf=r=>r.prNo||r.id;
+const nameOf=r=>r.requesterName||r.requestedBy||r.requesterEmail||"";
+const typeOf=r=>String(r.type||r.requestType||r.category||"").trim()||"Unspecified";
+const itemsOf=r=>Array.isArray(r.items)?r.items:[];
+const descOf=r=>[r.purpose||r.description,itemsOf(r).map(i=>i.description).filter(Boolean).join(", ")].filter(Boolean).join(": ");
+const amount=r=>Number(r.total)||0;
+function dateOf(r){
+  if(r.date)return r.date;
+  const d=r.createdAt&&r.createdAt.toDate?r.createdAt.toDate():null;
+  return d?new Date(d-d.getTimezoneOffset()*60000).toISOString().slice(0,10):"";
+}
+// Groups the stored values for display only; nothing is written back.
+function statusOf(r){
+  const v=String(r.status||"pending").trim().toLowerCase().replace(/[_-]/g," ");
+  return ["pending","under review","for review"].includes(v)?"pending":v;
+}
+function searchText(r){
+  return [r.id,r.prNo,r.requesterName,r.requestedBy,r.requesterEmail,r.office,r.entity,r.fundCluster,typeOf(r),
+    r.purpose,r.description,r.adminNote,dateOf(r),amount(r),fmt(amount(r)),LABELS[statusOf(r)]||r.status,
+    ...itemsOf(r).flatMap(i=>[i.description,i.unit,i.quantity,i.unitCost])].join(" ").toLowerCase();
+}
+function fill(id,values,allLabel){
+  const keep=$(id).value;
+  $(id).innerHTML=`<option value="all">${allLabel}</option>`+values.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join("");
+  $(id).value=values.includes(keep)?keep:"all";
+}
+
+["from","to","ty","of"].forEach(i=>$(i).onchange=render);
+$("q").oninput=render;
+document.querySelectorAll('input[name="st"]').forEach(c=>c.onchange=render);
+$("reset").onclick=()=>{document.querySelectorAll('input[name="st"]').forEach(c=>c.checked=true);render();};
+
 start("reports", ()=>{
-  unsubs.push(db.collection("purchaseRequests").orderBy("createdAt","desc").onSnapshot(s=>{
-    all=s.docs.map(d=>({id:d.id,...d.data()}));
-    const keep=$("of").value, offices=[...new Set(all.map(r=>r.office).filter(Boolean))].sort();
-    $("of").innerHTML='<option value="all">All</option>'+offices.map(o=>`<option>${esc(o)}</option>`).join("");
-    $("of").value=offices.includes(keep)?keep:"all";
+  // No orderBy here: Firestore would silently skip records that have no createdAt.
+  unsubs.push(db.collection("purchaseRequests").onSnapshot(s=>{
+    const time=r=>r.createdAt&&r.createdAt.toMillis?r.createdAt.toMillis():(Date.parse(r.date)||0);
+    all=s.docs.map(d=>({id:d.id,...d.data({serverTimestamps:"estimate"})})).sort((a,b)=>time(b)-time(a));
+    fill("of",[...new Set(all.map(r=>r.office).filter(Boolean))].sort(),"All");
+    fill("ty",[...new Set([...TYPES,...all.map(typeOf)])],"All Types");
     render();
   }));
 });
 function group(list,keyFn){
-  const m={};list.forEach(r=>{const k=keyFn(r)||"(none)";(m[k]=m[k]||{n:0,t:0});m[k].n++;m[k].t+=r.total});
+  const m={};list.forEach(r=>{const k=keyFn(r)||"(none)";(m[k]=m[k]||{n:0,t:0});m[k].n++;m[k].t+=amount(r)});
   return Object.entries(m);
 }
 function render(){
-  const f=$("from").value,t=$("to").value,st=$("st").value,of=$("of").value;
-  shown=all.filter(r=>(!f||r.date>=f)&&(!t||r.date<=t)&&(st==="all"||r.status===st)&&(of==="all"||r.office===of));
-  const sum=s=>shown.filter(r=>r.status===s).reduce((a,r)=>a+r.total,0);
+  const f=$("from").value,t=$("to").value,ty=$("ty").value,of=$("of").value;
+  const words=$("q").value.toLowerCase().split(/\s+/).filter(Boolean);
+  const checked=[...document.querySelectorAll('input[name="st"]:checked')].map(c=>c.value);
+  const every=checked.length===3; // all ticked: also keep any other status
+  shown=all.filter(r=>{
+    const d=dateOf(r);
+    if((f&&d<f)||(t&&d>t)||(ty!=="all"&&typeOf(r)!==ty)||(of!=="all"&&r.office!==of))return false;
+    if(!every&&!checked.includes(statusOf(r)))return false;
+    const text=words.length?searchText(r):"";
+    return words.every(w=>text.includes(w));
+  });
+  const sum=s=>shown.filter(r=>statusOf(r)===s).reduce((a,r)=>a+amount(r),0);
   $("s-n").textContent=shown.length;
-  $("s-all").textContent=fmt(shown.reduce((a,r)=>a+r.total,0));
+  $("s-all").textContent=fmt(shown.reduce((a,r)=>a+amount(r),0));
   $("s-ok").textContent=fmt(sum("approved"));$("s-pe").textContent=fmt(sum("pending"));$("s-no").textContent=fmt(sum("rejected"));
+  $("count").textContent=`Showing ${shown.length} of ${all.length} requests`;
   const tbl=(entries)=>entries.length?entries.map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${v.n}</td><td class="n">${fmt(v.t)}</td></tr>`).join(""):`<tr><td colspan="3">No data.</td></tr>`;
   $("by-office").innerHTML=tbl(group(shown,r=>r.office).sort((a,b)=>b[1].t-a[1].t));
-  $("by-month").innerHTML=tbl(group(shown,r=>(r.date||"").slice(0,7)).sort((a,b)=>b[0].localeCompare(a[0])));
-  $("detail").innerHTML=shown.length?shown.map(r=>`<tr><td>${esc(r.date)}</td><td>${esc(r.prNo)}</td><td>${esc(r.office)}</td><td>${esc(r.requesterEmail)}</td><td class="n">${fmt(r.total)}</td><td><span class="tag ${r.status}">${r.status}</span></td></tr>`).join(""):`<tr><td colspan="6">No requests match these filters.</td></tr>`;
+  $("by-month").innerHTML=tbl(group(shown,r=>dateOf(r).slice(0,7)).sort((a,b)=>b[0].localeCompare(a[0])));
+  $("detail").innerHTML=shown.length?shown.map(r=>{
+    const k=statusOf(r), cls=LABELS[k]?k:"";
+    return `<tr><td>${esc(idOf(r))}</td><td>${esc(dateOf(r))}</td><td>${esc(nameOf(r))}</td><td>${esc(r.office||"")}</td><td>${esc(typeOf(r))}</td><td class="desc">${esc(descOf(r))}</td><td class="n">${fmt(amount(r))}</td><td><span class="tag ${cls}">${esc(LABELS[k]||r.status)}</span></td></tr>`;
+  }).join(""):`<tr><td colspan="8">No requests match. Clear the search or change the filters.</td></tr>`;
 }
 $("print").onclick=()=>window.print();
 $("csv").onclick=()=>{
   const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
-  const head=["Date","PR No.","Entity","Fund cluster","Office","Requested by","Items","Total","Status","Admin note"];
-  const lines=shown.map(r=>[r.date,r.prNo,r.entity,r.fundCluster,r.office,r.requesterEmail,r.items.map(i=>`${i.description} (${i.quantity} ${i.unit} x ${i.unitCost})`).join("; "),r.total,r.status,r.adminNote].map(q).join(","));
+  const head=["Date submitted","Request ID","Type","Description","Entity","Fund cluster","Office","Requested by","Items","Total","Status","Admin note"];
+  const lines=shown.map(r=>[dateOf(r),idOf(r),typeOf(r),r.purpose||r.description,r.entity,r.fundCluster,r.office,nameOf(r),itemsOf(r).map(i=>`${i.description} (${i.quantity} ${i.unit} x ${i.unitCost})`).join("; "),amount(r),LABELS[statusOf(r)]||r.status,r.adminNote].map(q).join(","));
   const blob=new Blob(["\ufeff"+[head.map(q).join(","),...lines].join("\r\n")],{type:"text/csv"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="purchase-requests.csv";a.click();
 };
