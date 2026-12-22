@@ -4,48 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Purchase Request System</title>
-<style>
-:root{--paper:#fdfcf8;--ink:#1d2433;--rule:#b9b4a6;--soft:#efece2;--stamp:#b3261e;--ok:#1f6b3a;--hl:#243b6b}
-*{box-sizing:border-box}
-body{margin:0;background:#e9e6dc;color:var(--ink);font:15px/1.5 Georgia,"Times New Roman",serif}
-header{background:var(--hl);color:#fff;padding:10px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-header b{font-size:17px}
-main{max-width:980px;margin:20px auto;padding:0 12px}
-.sheet{background:var(--paper);border:1px solid var(--rule);padding:22px;margin-bottom:20px}
-h1{text-align:center;font-size:22px;margin:0 0 14px;letter-spacing:.5px}
-h2{font-size:17px;margin:0 0 10px}
-label{display:block;font-size:12px;color:#555;margin-bottom:2px}
-input,select,textarea,button{font:inherit}
-input,select{width:100%;padding:6px 8px;border:1px solid var(--rule);background:#fff;color:var(--ink)}
-input:focus,button:focus-visible,select:focus{outline:2px solid var(--hl);outline-offset:1px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:14px}
-.tw{overflow-x:auto}
-table{border-collapse:collapse;width:100%;min-width:720px}
-th,td{border:1px solid var(--ink);padding:3px;vertical-align:top}
-th{background:var(--soft);font-size:13px;text-align:center}
-td input{border:0;background:transparent;padding:5px}
-td.t{text-align:right;padding:8px;white-space:nowrap}
-.btn{background:var(--hl);color:#fff;border:0;padding:8px 16px;cursor:pointer}
-.btn.alt{background:transparent;color:var(--hl);border:1px solid var(--hl)}
-.btn.ok{background:var(--ok)}.btn.no{background:var(--stamp)}
-.btn:disabled{opacity:.4;cursor:not-allowed}
-.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between;margin-top:12px}
-.grand{font-size:18px;font-weight:bold}
-.tag{display:inline-block;padding:1px 8px;border:1px solid;font-size:12px}
-.pending{color:#8a5a00}.approved{color:var(--ok)}.rejected{color:var(--stamp)}
-.over{color:var(--stamp);font-weight:bold;border:2px solid var(--stamp);padding:0 6px;transform:rotate(-3deg);display:inline-block}
-.list td,.list th{border-color:var(--rule);padding:6px 8px;font-size:14px}
-.list input{border:1px solid var(--rule)}
-.msg{color:var(--stamp);min-height:20px;margin:6px 0}
-.auth{max-width:380px;margin:60px auto}
-.hide{display:none}
-</style>
+<link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <header><b>Purchase Request System</b><span id="who"></span></header>
 <main>
-
-<!-- SIGN IN -->
 <section id="auth" class="sheet auth hide">
   <h2>Sign in</h2>
   <label for="em">Email</label><input id="em" type="email" autocomplete="username">
@@ -55,7 +18,6 @@ td.t{text-align:right;padding:8px;white-space:nowrap}
   <button class="btn alt" id="signup">Create account</button>
 </section>
 
-<!-- REQUESTER -->
 <section id="user" class="hide">
   <div class="sheet">
     <h1>PURCHASE REQUEST</h1>
@@ -80,44 +42,12 @@ td.t{text-align:right;padding:8px;white-space:nowrap}
   </div>
   <div class="sheet"><h2>My requests</h2><div class="tw"><table class="list"><thead><tr><th>PR No.</th><th>Date</th><th>Total</th><th>Status</th><th>Admin note</th></tr></thead><tbody id="mine"></tbody></table></div></div>
 </section>
-
-<!-- ADMIN -->
-<section id="admin" class="hide">
-  <div class="sheet">
-    <h2>Total cost limit</h2>
-    <div class="row" style="justify-content:flex-start">
-      <input id="limit" type="number" min="0" step="0.01" style="max-width:220px" aria-label="Limit">
-      <button class="btn" id="savelimit">Save limit</button>
-      <span id="limitnote"></span>
-    </div>
-    <p style="margin:8px 0 0;font-size:13px">Requests above the limit are marked and cannot be approved until you raise the limit or reject them.</p>
-  </div>
-  <div class="sheet">
-    <h2>All purchase requests</h2>
-    <select id="filter" style="max-width:200px;margin-bottom:10px" aria-label="Filter"><option value="all">All</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select>
-    <div class="tw"><table class="list"><thead><tr><th>PR No.</th><th>Office</th><th>Requested by</th><th>Items</th><th>Total</th><th>Status</th><th>Action</th></tr></thead><tbody id="all"></tbody></table></div>
-  </div>
-</section>
 </main>
-
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="js/common.js"></script>
 <script>
-// 1) PASTE YOUR FIREBASE CONFIG HERE (Project settings > Your apps > Web app)
-firebase.initializeApp({
-  apiKey: "AIzaSyCwwZS5xl5aRrliUZqjPhDsGzqBwbmAYg4",
-  authDomain: "purchase-request-5af74.firebaseapp.com",
-  projectId: "purchase-request-5af74",
-  appId: "1:512122833588:web:c468fdd45ec9c086d8a5e1"
-});
-const auth = firebase.auth(), db = firebase.firestore();
-const $ = id => document.getElementById(id);
-const fmt = n => Number(n||0).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2});
-const esc = s => String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-let me=null, limit=Infinity, unsubs=[], allDocs=[];
-
-/* ---------- auth ---------- */
 $("login").onclick=()=>auth.signInWithEmailAndPassword($("em").value,$("pw").value).catch(e=>$("amsg").textContent=e.message);
 $("signup").onclick=async()=>{
   try{
@@ -125,23 +55,6 @@ $("signup").onclick=async()=>{
     await db.doc("users/"+c.user.uid).set({email:c.user.email,role:"user"});
   }catch(e){$("amsg").textContent=e.message}
 };
-auth.onAuthStateChanged(async u=>{
-  unsubs.forEach(f=>f()); unsubs=[];
-  ["auth","user","admin"].forEach(i=>$(i).classList.add("hide"));
-  if(!u){me=null;$("who").innerHTML="";$("auth").classList.remove("hide");return}
-  const snap=await db.doc("users/"+u.uid).get();
-  me={uid:u.uid,email:u.email,role:(snap.data()||{}).role||"user"};
-  $("who").innerHTML=esc(me.email)+" ("+me.role+") <button class='btn alt' style='color:#fff;border-color:#fff;padding:3px 10px' id='out'>Sign out</button>";
-  $("out").onclick=()=>auth.signOut();
-  unsubs.push(db.doc("settings/limits").onSnapshot(s=>{
-    limit=s.exists?Number(s.data().maxTotal):Infinity;
-    if(me.role==="admin"){$("limit").value=isFinite(limit)?limit:"";$("limitnote").textContent=isFinite(limit)?"Current: "+fmt(limit):"No limit set";renderAll()}
-  }));
-  if(me.role==="admin"){$("admin").classList.remove("hide");startAdmin()}
-  else{$("user").classList.remove("hide");startUser()}
-});
-
-/* ---------- requester ---------- */
 function addRow(){
   const tr=document.createElement("tr");
   tr.innerHTML=`<td><input class="sn"></td><td><input class="un" value="PAX"></td><td><input class="ds"></td><td><input class="qt" type="number" min="0" step="any"></td><td><input class="uc" type="number" min="0" step="0.01"></td><td class="t">0.00</td>`;
@@ -155,8 +68,8 @@ function rows(){
   });
 }
 function calc(){
-  let g=0;[...$("items").children].forEach((tr,i)=>{const t=rows()[i].total;tr.querySelector(".t").textContent=fmt(t);g+=t});
-  $("grand").textContent=fmt(g);return g;
+  let g=0;const r=rows();[...$("items").children].forEach((tr,i)=>{tr.querySelector(".t").textContent=fmt(r[i].total);g+=r[i].total});
+  $("grand").textContent=fmt(g);
 }
 $("addrow").onclick=addRow;
 $("submit").onclick=async()=>{
@@ -174,37 +87,15 @@ $("submit").onclick=async()=>{
     setTimeout(()=>{$("umsg").style.color="";$("umsg").textContent=""},4000);
   }catch(e){$("umsg").textContent=e.message}
 };
-function startUser(){
+start("home", u=>{
+  $("auth").classList.toggle("hide",!!u);$("user").classList.toggle("hide",!u);
+  if(!u)return;
   $("date").value=new Date().toISOString().slice(0,10);$("items").innerHTML="";addRow();calc();
-  unsubs.push(db.collection("purchaseRequests").where("requesterId","==",me.uid).onSnapshot(s=>{
+  unsubs.push(db.collection("purchaseRequests").where("requesterId","==",u.uid).onSnapshot(s=>{
     const d=s.docs.map(x=>x.data()).sort((a,b)=>(b.createdAt?.seconds||0)-(a.createdAt?.seconds||0));
     $("mine").innerHTML=d.length?d.map(r=>`<tr><td>${esc(r.prNo)}</td><td>${esc(r.date)}</td><td>${fmt(r.total)}</td><td><span class="tag ${r.status}">${r.status}</span></td><td>${esc(r.adminNote)}</td></tr>`).join(""):`<tr><td colspan="5">No requests yet. Fill in the form above and submit.</td></tr>`;
   },e=>$("mine").innerHTML=`<tr><td colspan="5">${esc(e.message)}</td></tr>`));
-}
-
-/* ---------- admin ---------- */
-$("savelimit").onclick=()=>db.doc("settings/limits").set({maxTotal:+$("limit").value||0}).catch(e=>alert(e.message));
-$("filter").onchange=()=>renderAll();
-function startAdmin(){
-  unsubs.push(db.collection("purchaseRequests").orderBy("createdAt","desc").onSnapshot(s=>{
-    allDocs=s.docs.map(d=>({id:d.id,...d.data()}));renderAll();
-  }));
-}
-function renderAll(){
-  if(me?.role!=="admin")return;
-  const f=$("filter").value,list=allDocs.filter(r=>f==="all"||r.status===f);
-  $("all").innerHTML=list.length?list.map(r=>{
-    const over=r.total>limit,pend=r.status==="pending";
-    const lines=r.items.map(i=>`${esc(i.description)} (${i.quantity} ${esc(i.unit)} × ${fmt(i.unitCost)})`).join("<br>");
-    return`<tr><td>${esc(r.prNo)}<br><small>${esc(r.date)}</small></td><td>${esc(r.office)}</td><td>${esc(r.requesterEmail)}</td><td>${lines}</td>
-    <td>${fmt(r.total)}${over?`<br><span class="over">OVER LIMIT</span>`:""}</td><td><span class="tag ${r.status}">${r.status}</span></td>
-    <td>${pend?`<button class="btn ok" ${over?"disabled title='Raise the limit to approve'":""} data-a="approved" data-id="${r.id}">Approve</button> <button class="btn no" data-a="rejected" data-id="${r.id}">Reject</button>`:esc(r.adminNote)}</td></tr>`;
-  }).join(""):`<tr><td colspan="7">No requests to show.</td></tr>`;
-  $("all").querySelectorAll("button[data-a]").forEach(b=>b.onclick=()=>{
-    const note=b.dataset.a==="rejected"?(prompt("Reason for rejecting (shown to requester):")||""):"";
-    db.doc("purchaseRequests/"+b.dataset.id).update({status:b.dataset.a,adminNote:note,reviewedBy:me.email}).catch(e=>alert(e.message));
-  });
-}
+});
 </script>
 </body>
 </html>

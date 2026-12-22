@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin - Purchase Request System</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header><b>Purchase Request System</b><span id="who"></span></header>
+<main>
+  <div class="sheet">
+    <h2>Total cost limit</h2>
+    <div class="row" style="justify-content:flex-start">
+      <input id="limit" type="number" min="0" step="0.01" style="max-width:220px" aria-label="Limit">
+      <button class="btn" id="savelimit">Save limit</button>
+      <span id="limitnote"></span>
+    </div>
+    <p style="margin:8px 0 0;font-size:13px">Requests above the limit are marked and cannot be approved until you raise the limit or reject them.</p>
+  </div>
+  <div class="sheet">
+    <h2>All purchase requests</h2>
+    <select id="filter" style="max-width:200px;margin-bottom:10px" aria-label="Filter"><option value="all">All</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select>
+    <div class="tw"><table class="list"><thead><tr><th>PR No.</th><th>Office</th><th>Requested by</th><th>Items</th><th>Total</th><th>Status</th><th>Action</th></tr></thead><tbody id="all"></tbody></table></div>
+  </div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="js/common.js"></script>
+<script>
+let limit=Infinity, allDocs=[];
+$("savelimit").onclick=()=>db.doc("settings/limits").set({maxTotal:+$("limit").value||0}).catch(e=>alert(e.message));
+$("filter").onchange=renderAll;
+start("admin", ()=>{
+  unsubs.push(db.doc("settings/limits").onSnapshot(s=>{
+    limit=s.exists?Number(s.data().maxTotal):Infinity;
+    $("limit").value=isFinite(limit)?limit:"";$("limitnote").textContent=isFinite(limit)?"Current: "+fmt(limit):"No limit set";renderAll();
+  }));
+  unsubs.push(db.collection("purchaseRequests").orderBy("createdAt","desc").onSnapshot(s=>{
+    allDocs=s.docs.map(d=>({id:d.id,...d.data()}));renderAll();
+  }));
+});
+function renderAll(){
+  const f=$("filter").value,list=allDocs.filter(r=>f==="all"||r.status===f);
+  $("all").innerHTML=list.length?list.map(r=>{
+    const over=r.total>limit,pend=r.status==="pending";
+    const lines=r.items.map(i=>`${esc(i.description)} (${i.quantity} ${esc(i.unit)} × ${fmt(i.unitCost)})`).join("<br>");
+    return`<tr><td>${esc(r.prNo)}<br><small>${esc(r.date)}</small></td><td>${esc(r.office)}</td><td>${esc(r.requesterEmail)}</td><td>${lines}</td>
+    <td>${fmt(r.total)}${over?`<br><span class="over">OVER LIMIT</span>`:""}</td><td><span class="tag ${r.status}">${r.status}</span></td>
+    <td>${pend?`<button class="btn ok" ${over?"disabled title='Raise the limit to approve'":""} data-a="approved" data-id="${r.id}">Approve</button> <button class="btn no" data-a="rejected" data-id="${r.id}">Reject</button>`:esc(r.adminNote)}</td></tr>`;
+  }).join(""):`<tr><td colspan="7">No requests to show.</td></tr>`;
+  $("all").querySelectorAll("button[data-a]").forEach(b=>b.onclick=()=>{
+    const note=b.dataset.a==="rejected"?(prompt("Reason for rejecting (shown to requester):")||""):"";
+    db.doc("purchaseRequests/"+b.dataset.id).update({status:b.dataset.a,adminNote:note,reviewedBy:me.email}).catch(e=>alert(e.message));
+  });
+}
+</script>
+</body>
+</html>

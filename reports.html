@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reports - Purchase Request System</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header><b>Purchase Request System</b><span id="who"></span></header>
+<main>
+  <div class="sheet noprint">
+    <h2>Filters</h2>
+    <div class="grid">
+      <div><label for="from">From date</label><input id="from" type="date"></div>
+      <div><label for="to">To date</label><input id="to" type="date"></div>
+      <div><label for="st">Status</label><select id="st"><option value="all">All</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></div>
+      <div><label for="of">Office/Section</label><select id="of"><option value="all">All</option></select></div>
+    </div>
+    <button class="btn" id="csv">Download CSV</button>
+    <button class="btn alt" id="print">Print</button>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><small>Requests</small><b id="s-n">0</b></div>
+    <div class="stat"><small>Total amount</small><b id="s-all">0.00</b></div>
+    <div class="stat ok"><small>Approved</small><b id="s-ok">0.00</b></div>
+    <div class="stat warn"><small>Pending</small><b id="s-pe">0.00</b></div>
+    <div class="stat bad"><small>Rejected</small><b id="s-no">0.00</b></div>
+  </div>
+
+  <div class="cols">
+    <div class="sheet"><h2>By office/section</h2><div class="tw"><table class="list"><thead><tr><th>Office</th><th class="n">Requests</th><th class="n">Total</th></tr></thead><tbody id="by-office"></tbody></table></div></div>
+    <div class="sheet"><h2>By month</h2><div class="tw"><table class="list"><thead><tr><th>Month</th><th class="n">Requests</th><th class="n">Total</th></tr></thead><tbody id="by-month"></tbody></table></div></div>
+  </div>
+
+  <div class="sheet"><h2>Requests in this report</h2>
+    <div class="tw"><table class="list"><thead><tr><th>Date</th><th>PR No.</th><th>Office</th><th>Requested by</th><th class="n">Total</th><th>Status</th></tr></thead><tbody id="detail"></tbody></table></div>
+  </div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="js/common.js"></script>
+<script>
+let all=[], shown=[];
+["from","to","st","of"].forEach(i=>$(i).onchange=render);
+start("reports", ()=>{
+  unsubs.push(db.collection("purchaseRequests").orderBy("createdAt","desc").onSnapshot(s=>{
+    all=s.docs.map(d=>({id:d.id,...d.data()}));
+    const keep=$("of").value, offices=[...new Set(all.map(r=>r.office).filter(Boolean))].sort();
+    $("of").innerHTML='<option value="all">All</option>'+offices.map(o=>`<option>${esc(o)}</option>`).join("");
+    $("of").value=offices.includes(keep)?keep:"all";
+    render();
+  }));
+});
+function group(list,keyFn){
+  const m={};list.forEach(r=>{const k=keyFn(r)||"(none)";(m[k]=m[k]||{n:0,t:0});m[k].n++;m[k].t+=r.total});
+  return Object.entries(m);
+}
+function render(){
+  const f=$("from").value,t=$("to").value,st=$("st").value,of=$("of").value;
+  shown=all.filter(r=>(!f||r.date>=f)&&(!t||r.date<=t)&&(st==="all"||r.status===st)&&(of==="all"||r.office===of));
+  const sum=s=>shown.filter(r=>r.status===s).reduce((a,r)=>a+r.total,0);
+  $("s-n").textContent=shown.length;
+  $("s-all").textContent=fmt(shown.reduce((a,r)=>a+r.total,0));
+  $("s-ok").textContent=fmt(sum("approved"));$("s-pe").textContent=fmt(sum("pending"));$("s-no").textContent=fmt(sum("rejected"));
+  const tbl=(entries)=>entries.length?entries.map(([k,v])=>`<tr><td>${esc(k)}</td><td class="n">${v.n}</td><td class="n">${fmt(v.t)}</td></tr>`).join(""):`<tr><td colspan="3">No data.</td></tr>`;
+  $("by-office").innerHTML=tbl(group(shown,r=>r.office).sort((a,b)=>b[1].t-a[1].t));
+  $("by-month").innerHTML=tbl(group(shown,r=>(r.date||"").slice(0,7)).sort((a,b)=>b[0].localeCompare(a[0])));
+  $("detail").innerHTML=shown.length?shown.map(r=>`<tr><td>${esc(r.date)}</td><td>${esc(r.prNo)}</td><td>${esc(r.office)}</td><td>${esc(r.requesterEmail)}</td><td class="n">${fmt(r.total)}</td><td><span class="tag ${r.status}">${r.status}</span></td></tr>`).join(""):`<tr><td colspan="6">No requests match these filters.</td></tr>`;
+}
+$("print").onclick=()=>window.print();
+$("csv").onclick=()=>{
+  const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;
+  const head=["Date","PR No.","Entity","Fund cluster","Office","Requested by","Items","Total","Status","Admin note"];
+  const lines=shown.map(r=>[r.date,r.prNo,r.entity,r.fundCluster,r.office,r.requesterEmail,r.items.map(i=>`${i.description} (${i.quantity} ${i.unit} x ${i.unitCost})`).join("; "),r.total,r.status,r.adminNote].map(q).join(","));
+  const blob=new Blob(["\ufeff"+[head.map(q).join(","),...lines].join("\r\n")],{type:"text/csv"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="purchase-requests.csv";a.click();
+};
+</script>
+</body>
+</html>
