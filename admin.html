@@ -8,7 +8,6 @@
 <style>
   .layout{max-width:1280px;display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:20px;align-items:start}
   .side{position:sticky;top:20px;max-height:calc(100vh - 40px);overflow-y:auto}
-  .side input{width:80px}
   .alert{border-left:4px solid var(--stamp);background:var(--soft);padding:8px 10px;margin-top:10px;font-size:13px}
   .alert b{display:block;font-size:14px}
   .alert progress{width:100%;height:8px;accent-color:var(--stamp)}
@@ -55,10 +54,6 @@
 </div>
   <aside class="sheet side noprint" aria-labelledby="side-t">
     <h2 id="side-t">Budget alerts</h2>
-    <div class="row" style="justify-content:flex-start;margin-top:0">
-      <input id="alertat" type="number" min="1" max="100" step="1" value="50">
-      <button class="btn alt" id="savealert">Save</button>
-    </div>
     <div id="warn" role="status"></div>
   </aside>
 </main>
@@ -96,18 +91,13 @@ function search(){
 start("admin", ()=>{
   unsubs.push(db.doc("settings/limits").onSnapshot(s=>{
     const d=(s.exists&&s.data())||{};
-    limits=d.funds||{};alertAt=Number(d.alertAt)||50;$("alertat").value=alertAt;renderAll();
+    limits=d.funds||{};renderAll();
   }));
   unsubs.push(db.collection("purchaseRequests").orderBy("createdAt","desc").onSnapshot(s=>{
     allDocs=s.docs.map(d=>({id:d.id,...d.data()}));renderAll();
   }));
 });
-let alertAt=50;
-$("savealert").onclick=()=>{
-  const n=+$("alertat").value;
-  if(!(n>=1&&n<=100)){alert("Enter a percentage from 1 to 100.");return}
-  db.doc("settings/limits").set({alertAt:n},{merge:true}).catch(e=>alert(e.message));
-};
+const alertAt=50;
 function renderAlerts(names){
   const pct=k=>used(k)/limits[k].max*100;
   const high=Object.keys(limits).filter(k=>limits[k].max>0&&used(k)*100>=limits[k].max*alertAt).sort((a,b)=>pct(b)-pct(a));
