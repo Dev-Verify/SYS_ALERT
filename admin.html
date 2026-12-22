@@ -27,11 +27,20 @@
     <div class="tw"><table class="list"><thead><tr><th>Control No.</th><th>Office / Fund</th><th>Requested by</th><th>Items</th><th>Total</th><th>Status</th><th>Action</th></tr>
       <tr><th><input class="find" type="search" placeholder="Search" aria-label="Search Control No." style="padding:3px 6px;font-size:13px;font-weight:normal"></th><th><input class="find" type="search" placeholder="Search" aria-label="Search Office / Fund" style="padding:3px 6px;font-size:13px;font-weight:normal"></th><th><input class="find" type="search" placeholder="Search" aria-label="Search Requested by" style="padding:3px 6px;font-size:13px;font-weight:normal"></th><th><input class="find" type="search" placeholder="Search" aria-label="Search Items" style="padding:3px 6px;font-size:13px;font-weight:normal"></th><th><input class="find" type="search" placeholder="Search" aria-label="Search Total" style="padding:3px 6px;font-size:13px;font-weight:normal"></th><th><input class="find" type="search" placeholder="Search" aria-label="Search Status" style="padding:3px 6px;font-size:13px;font-weight:normal"></th><th><input class="find" type="search" placeholder="Search" aria-label="Search Action" style="padding:3px 6px;font-size:13px;font-weight:normal"></th></tr></thead><tbody id="all"></tbody></table></div>
   </div>
+  <dialog id="dlg" aria-labelledby="dlg-t" style="border:1px solid var(--rule);background:var(--paper);color:var(--ink);padding:22px;width:calc(100% - 24px);max-width:540px;overflow:visible;font:inherit">
+    <h2 id="dlg-t">Approve request</h2>
+    <p id="dlg-info" style="margin-top:0"></p>
+    <div id="dlg-uacs"></div>
+    <p class="msg" id="dlg-msg" role="alert"></p>
+    <div class="row" style="justify-content:flex-end"><button type="button" class="btn alt" id="dlg-cancel">Cancel</button><button type="button" class="btn ok" id="dlg-ok" disabled>Approve</button></div>
+  </dialog>
 </main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="js/common.js?v=5"></script>
+<script src="js/uacs-data.js?v=6"></script>
+<script src="js/uacs-picker.js?v=6"></script>
 <script>
 let limits={}, allDocs=[];
 const key=name=>String(name??"").trim().toLowerCase();
@@ -87,13 +96,27 @@ function renderBudgets(){
     return`<tr><td>${esc(names[k])}</td><td class="n">${rem===null?"No limit set":fmt(limits[k].max)}</td><td class="n">${fmt(used(k))}</td><td class="n">${rem===null?"-":fmt(rem)}</td></tr>`;
   }).join(""):`<tr><td colspan="4">No fund clusters yet.</td></tr>`;
 }
+const picker=uacsPicker($("dlg-uacs"),row=>{$("dlg-ok").disabled=!row});
+let target=null;
+function openApprove(r){
+  target=r; picker.reset(); $("dlg-msg").textContent="";
+  $("dlg-info").innerHTML=`<b>${esc(r.prNo)}</b> &middot; ${esc(r.office)} / ${esc(r.fundCluster)}<br>Total: <b>${fmt(r.total)}</b>`;
+  $("dlg").showModal();
+}
+$("dlg-cancel").onclick=()=>$("dlg").close();
+$("dlg-ok").onclick=()=>{
+  const p=picker.get(); if(!p||!target)return;
+  $("dlg-ok").disabled=true;
+  db.doc("purchaseRequests/"+target.id).update({status:"approved",adminNote:"",uacsCode:p[0],uacsName:p[1],reviewedBy:me.username||uname(me.email)})
+    .then(()=>$("dlg").close()).catch(e=>{$("dlg-msg").textContent=e.message;$("dlg-ok").disabled=false});
+};
 function renderAll(){
   renderBudgets();
   const f=$("filter").value,list=allDocs.filter(r=>f==="all"||r.status===f);
   $("all").innerHTML=list.length?list.map(r=>{
     const pend=r.status==="pending",rem=left(key(r.fundCluster));
     const over=pend&&rem!==null&&r.total>rem, blocked=pend&&(rem===null||over);
-    const lines=r.items.map(i=>`${esc(i.description)} (${i.quantity} ${esc(i.unit)} × ${fmt(i.unitCost)})`).join("<br>");
+    const lines=r.items.map(i=>`${esc(i.description)} (${i.quantity} ${esc(i.unit)} × ${fmt(i.unitCost)})`).join("<br>")+(r.uacsCode?`<br><small>UACS ${esc(r.uacsCode)} - ${esc(r.uacsName)}</small>`:"");
     return`<tr data-row><td>${esc(r.prNo)}<br><small>${esc(r.date)}</small></td><td>${esc(r.office)}<br><small>${esc(r.fundCluster)}</small></td><td>${esc(r.requesterName||uname(r.requesterEmail))}</td><td>${lines}</td>
     <td>${fmt(r.total)}${over?`<br><span class="over">OVER LIMIT</span>`:""}</td><td><span class="tag ${r.status}">${r.status}</span></td>
     <td>${pend?`<button class="btn ok" ${blocked?"disabled title='Set or raise the limit for this fund cluster'":""} data-a="approved" data-id="${r.id}">Approve</button> <button class="btn no" data-a="rejected" data-id="${r.id}">Reject</button>`:esc(r.adminNote)}</td></tr>`;
@@ -101,6 +124,7 @@ function renderAll(){
   $("all").insertAdjacentHTML("beforeend",`<tr id="nomatch" hidden><td colspan="7">No requests match your search.</td></tr>`);
   search();
   $("all").querySelectorAll("button[data-a]").forEach(b=>b.onclick=()=>{
+    if(b.dataset.a==="approved")return openApprove(allDocs.find(x=>x.id===b.dataset.id));
     const note=b.dataset.a==="rejected"?(prompt("Reason for rejecting (shown to requester):")||""):"";
     db.doc("purchaseRequests/"+b.dataset.id).update({status:b.dataset.a,adminNote:note,reviewedBy:me.username||uname(me.email)}).catch(e=>alert(e.message));
   });
