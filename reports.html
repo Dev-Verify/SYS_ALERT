@@ -5,12 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reports - Purchase Request System</title>
 <link rel="stylesheet" href="css/reports_style.css">
-<link rel="stylesheet" href="css/reports_style.css">
 <style>
-.checks{border:0;padding:0;margin:12px 0;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
-.checks legend{font-weight:bold;margin-bottom:6px}
-.checks label{display:inline-flex;align-items:center;gap:6px;margin:0;cursor:pointer}
-.checks input{width:auto;margin:0}
+.dd{position:relative}
+.dd .cap{display:block;font-size:12px;color:#555;margin-bottom:2px}
+.dd summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:8px;padding:6px 8px;border:1px solid var(--rule);background:#fff;color:var(--ink)}
+.dd summary::-webkit-details-marker{display:none}
+.dd summary::after{content:"▾"}
+.dd summary:focus-visible{outline:2px solid var(--hl);outline-offset:1px}
+.dd .menu{position:absolute;z-index:20;left:0;right:0;background:#fff;border:1px solid var(--rule);padding:8px}
+.dd .menu label{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink);margin:0;padding:4px 0;cursor:pointer}
+.dd .menu input{width:auto;margin:0}
+.dd .menu .btn{width:100%;margin-top:6px;padding:4px 8px}
 .sheet.noprint{width:100%;max-width:none;box-sizing:border-box}
 #q{display:block;width:100%;max-width:none;box-sizing:border-box}
 #detail td{vertical-align:top}
@@ -44,14 +49,18 @@
       <div><label for="of">Office/Section</label><select id="of"><option value="all">All</option></select></div>
       <div><label for="from">From date</label><input id="from" type="date"></div>
       <div><label for="to">To date</label><input id="to" type="date"></div>
+      <div class="dd"><span class="cap">Status</span>
+        <details id="st-dd">
+          <summary id="st-text">All statuses</summary>
+          <div class="menu" role="group" aria-label="Status">
+            <label><input type="checkbox" name="st" value="approved" checked> Approved</label>
+            <label><input type="checkbox" name="st" value="rejected" checked> Rejected</label>
+            <label><input type="checkbox" name="st" value="pending" checked> Under Review</label>
+            <button type="button" class="btn alt" id="reset">Show all statuses</button>
+          </div>
+        </details>
+      </div>
     </div>
-    <fieldset class="checks">
-      <legend>Status</legend>
-      <label><input type="checkbox" name="st" value="approved" checked> Approved</label>
-      <label><input type="checkbox" name="st" value="rejected" checked> Rejected</label>
-      <label><input type="checkbox" name="st" value="pending" checked> Under Review</label>
-      <button type="button" class="btn alt" id="reset">Show all statuses</button>
-    </fieldset>
     <button class="btn" id="csv">Download CSV</button>
     <button class="btn alt" id="print">Print</button>
   </div>
@@ -81,14 +90,14 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="js/common.js?v=5"></script>
+<script src="js/common.js"></script>
 <script>
 let all=[], shown=[];
 const TYPES=["Travel","Supplies","Equipment"]; // edit to match your categories
 const LABELS={approved:"Approved",rejected:"Rejected",pending:"Under Review"};
 
 const idOf=r=>r.prNo||r.id;
-const nameOf=r=>r.requesterName||r.requestedBy||uname(r.requesterEmail)||"";
+const nameOf=r=>r.requesterName||r.requestedBy||r.requesterEmail||"";
 const typeOf=r=>String(r.type||r.requestType||r.category||"").trim()||"Unspecified";
 const itemsOf=r=>Array.isArray(r.items)?r.items:[];
 const descOf=r=>[r.purpose||r.description,itemsOf(r).map(i=>i.description).filter(Boolean).join(", ")].filter(Boolean).join(": ");
@@ -104,7 +113,7 @@ function statusOf(r){
   return ["pending","under review","for review"].includes(v)?"pending":v;
 }
 function searchText(r){
-  return [r.id,r.prNo,nameOf(r),r.office,r.entity,r.fundCluster,typeOf(r),
+  return [r.id,r.prNo,r.requesterName,r.requestedBy,r.requesterEmail,r.office,r.entity,r.fundCluster,typeOf(r),
     r.purpose,r.description,r.adminNote,dateOf(r),amount(r),fmt(amount(r)),LABELS[statusOf(r)]||r.status,
     ...itemsOf(r).flatMap(i=>[i.description,i.unit,i.quantity,i.unitCost])].join(" ").toLowerCase();
 }
@@ -118,6 +127,9 @@ function fill(id,values,allLabel){
 $("q").oninput=render;
 document.querySelectorAll('input[name="st"]').forEach(c=>c.onchange=render);
 $("reset").onclick=()=>{document.querySelectorAll('input[name="st"]').forEach(c=>c.checked=true);render();};
+
+document.addEventListener("click",e=>{if(!e.target.closest("#st-dd"))$("st-dd").open=false;});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")$("st-dd").open=false;});
 
 start("reports", ()=>{
   // No orderBy here: Firestore would silently skip records that have no createdAt.
@@ -138,6 +150,7 @@ function render(){
   const words=$("q").value.toLowerCase().split(/\s+/).filter(Boolean);
   const checked=[...document.querySelectorAll('input[name="st"]:checked')].map(c=>c.value);
   const every=checked.length===3; // all ticked: also keep any other status
+  $("st-text").textContent=every?"All statuses":checked.map(v=>LABELS[v]).join(", ")||"None selected";
   shown=all.filter(r=>{
     const d=dateOf(r);
     if((f&&d<f)||(t&&d>t)||(ty!=="all"&&typeOf(r)!==ty)||(of!=="all"&&r.office!==of))return false;
