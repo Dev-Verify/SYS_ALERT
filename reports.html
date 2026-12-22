@@ -15,7 +15,6 @@
 .dd .menu{position:absolute;z-index:20;left:0;right:0;background:#fff;border:1px solid var(--rule);padding:8px}
 .dd .menu label{display:flex;align-items:center;gap:8px;font-size:15px;color:var(--ink);margin:0;padding:4px 0;cursor:pointer}
 .dd .menu input{width:auto;margin:0}
-.dd .menu .btn{width:100%;margin-top:6px;padding:4px 8px}
 .sheet.noprint{width:100%;max-width:none;box-sizing:border-box}
 #q{display:block;width:100%;max-width:none;box-sizing:border-box}
 #detail td{vertical-align:top}
@@ -53,10 +52,10 @@
         <details id="st-dd">
           <summary id="st-text">All statuses</summary>
           <div class="menu" role="group" aria-label="Status">
+            <label><input type="checkbox" id="st-all" checked> All statuses</label>
             <label><input type="checkbox" name="st" value="approved" checked> Approved</label>
             <label><input type="checkbox" name="st" value="rejected" checked> Rejected</label>
             <label><input type="checkbox" name="st" value="pending" checked> Under Review</label>
-            <button type="button" class="btn alt" id="reset">Show all statuses</button>
           </div>
         </details>
       </div>
@@ -126,7 +125,7 @@ function fill(id,values,allLabel){
 ["from","to","ty","of"].forEach(i=>$(i).onchange=render);
 $("q").oninput=render;
 document.querySelectorAll('input[name="st"]').forEach(c=>c.onchange=render);
-$("reset").onclick=()=>{document.querySelectorAll('input[name="st"]').forEach(c=>c.checked=true);render();};
+$("st-all").onchange=e=>{document.querySelectorAll('input[name="st"]').forEach(c=>c.checked=e.target.checked);render();};
 
 document.addEventListener("click",e=>{if(!e.target.closest("#st-dd"))$("st-dd").open=false;});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")$("st-dd").open=false;});
@@ -150,6 +149,8 @@ function render(){
   const words=$("q").value.toLowerCase().split(/\s+/).filter(Boolean);
   const checked=[...document.querySelectorAll('input[name="st"]:checked')].map(c=>c.value);
   const every=checked.length===3; // all ticked: also keep any other status
+  $("st-all").checked=every;
+  $("st-all").indeterminate=!every&&checked.length>0;
   $("st-text").textContent=every?"All statuses":checked.map(v=>LABELS[v]).join(", ")||"None selected";
   shown=all.filter(r=>{
     const d=dateOf(r);
