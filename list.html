@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lists - Purchase Request System</title>
+<link rel="stylesheet" href="css/style.css?v=5">
+</head>
+<body>
+<header><b>Purchase Request System</b><span id="who"></span></header>
+<main>
+  <div class="sheet">
+    <h2>Dropdown lists</h2>
+    <p style="margin:0;font-size:14px">These are the options everyone sees in the dropdowns on the New Request form. People can still type their own value. Fund clusters are managed on the Requests page, under "Cost limit per fund cluster".</p>
+    <p class="msg" id="lmsg" role="alert" style="margin-bottom:0"></p>
+  </div>
+  <div class="cols" id="secs"></div>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="js/common.js?v=5"></script>
+<script>
+const NAMES={entity:"Entity names",office:"Office/Sections",rcc:"Responsibility center codes"};
+const DEFAULTS={entity:["DAR"],office:["LTID"],rcc:["04-001-05-00057-2018"]}; // shown until the admin saves a list
+let lists={};
+const current=k=>lists[k]||DEFAULTS[k];
+const byName=(a,b)=>a.localeCompare(b);
+const say=(t,ok)=>{const m=$("lmsg");m.style.color=ok?"var(--ok)":"";m.textContent=t};
+
+$("secs").innerHTML=Object.keys(NAMES).map(k=>`<div class="sheet"><h2>${NAMES[k]}</h2>
+  <div class="row" style="justify-content:flex-start;margin:0 0 10px"><input id="in-${k}" maxlength="100" aria-label="New ${esc(NAMES[k])}" style="max-width:240px"><button class="btn" data-add="${k}">Add</button></div>
+  <div class="tw"><table class="list" style="min-width:0"><tbody id="tb-${k}"></tbody></table></div></div>`).join("");
+
+function save(k,next){
+  return db.doc("settings/options").set({[k]:next},{merge:true})
+    .then(()=>say("Saved. The dropdown on the New Request form is updated.",true)).catch(e=>say(e.message));
+}
+function render(){
+  Object.keys(NAMES).forEach(k=>{
+    const arr=[...current(k)].sort(byName);
+    $("tb-"+k).innerHTML=arr.length?arr.map((v,i)=>`<tr><td>${esc(v)}</td><td style="width:90px"><button class="btn no" data-rm="${k}" data-i="${i}" aria-label="Remove ${esc(v)}">Remove</button></td></tr>`).join(""):`<tr><td>No options. People can still type their own.</td></tr>`;
+  });
+}
+$("secs").onclick=e=>{
+  const a=e.target.closest("[data-add]"), r=e.target.closest("[data-rm]");
+  if(a){
+    const k=a.dataset.add, v=$("in-"+k).value.trim().replace(/\s+/g," ");
+    if(!v)return say("Type a value to add.");
+    if(current(k).some(x=>x.toLowerCase()===v.toLowerCase()))return say("That is already in the list.");
+    $("in-"+k).value=""; save(k,[...current(k),v].sort(byName));
+  }else if(r){
+    const k=r.dataset.rm, arr=[...current(k)].sort(byName), v=arr[+r.dataset.i];
+    if(confirm(`Remove "${v}" from the list? Existing requests keep their values.`))save(k,arr.filter((_,i)=>i!==+r.dataset.i));
+  }
+};
+$("secs").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.id.startsWith("in-"))e.target.closest(".sheet").querySelector("[data-add]").click()});
+start("lists", ()=>{
+  render();
+  unsubs.push(db.doc("settings/options").onSnapshot(s=>{
+    const d=s.data()||{};lists={};
+    Object.keys(NAMES).forEach(k=>{if(Array.isArray(d[k]))lists[k]=d[k]});
+    render();
+  },e=>say(e.message)));
+});
+</script>
+</body>
+</html>

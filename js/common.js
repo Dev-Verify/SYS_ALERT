@@ -19,7 +19,7 @@ let me = null, unsubs = [];
 const TABS = {
   guest: [["index.html","Sign in","login"]],
   user:  [["request.html","New Request","request"],["my-requests.html","My Requests","mine"],["account.html","Account","account"]],
-  admin: [["admin.html","Requests","admin"],["recovery.html","Recovery","recovery"],["reports.html","Reports","reports"],["account.html","Account","account"]]
+  admin: [["admin.html","Requests","admin"],["recovery.html","Recovery","recovery"],["lists.html","Lists","lists"],["reports.html","Reports","reports"],["account.html","Account","account"]]
 };
 const HOME = {user:"request.html", admin:"admin.html"};
 
